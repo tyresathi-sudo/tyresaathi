@@ -10642,26 +10642,29 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
         }
 
         /* ─── Light Enterprise Modals & Popups (Matching Image 2) ─── */
-        .modal-backdrop {
+        .modal-backdrop, .admin-modal-backdrop {
           position: fixed;
           inset: 0;
           background: rgba(15, 23, 42, 0.65);
           backdrop-filter: blur(4px);
-          z-index: 9999;
+          -webkit-backdrop-filter: blur(4px);
+          z-index: 99999;
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 16px;
+          padding: 20px 16px;
+          overflow-y: auto;
         }
-        .modal-card {
+        .modal-card, .admin-modal-card {
           background: #ffffff !important;
           border: 1px solid #e2e8f0 !important;
           border-radius: 14px !important;
           width: 100%;
           padding: 22px !important;
           box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25) !important;
-          max-height: 90vh;
+          max-height: min(90vh, 90dvh);
           overflow-y: auto;
+          margin: auto;
           color: #0f172a !important;
         }
         .modal-header {
@@ -13318,20 +13321,27 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
 
         /* Modern Ad Create / Edit Modal */
         .ad-modal-wide {
-          max-width: 800px;
+          max-width: 820px;
           width: 95%;
-          max-height: 90vh;
+          max-height: min(90vh, 90dvh);
           overflow-y: auto;
           border-radius: 12px;
-          padding: 18px 16px;
+          padding: 18px 20px !important;
+          margin: auto;
         }
         .ad-modal-header-styled {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          border-bottom: 1px solid var(--border);
+          border-bottom: 1px solid var(--border, #e2e8f0);
           padding-bottom: 12px;
           margin-bottom: 14px;
+          background: #ffffff;
+          position: sticky;
+          top: -18px;
+          padding-top: 12px;
+          margin-top: -12px;
+          z-index: 5;
         }
         .btn-modal-close-icon {
           background: var(--surface-2);
@@ -13448,11 +13458,124 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
           font-weight: 600;
           color: var(--text);
         }
-        .ad-modal-preview-col h4 {
+        .ad-modal-preview-col > h4 {
           margin: 0 0 8px;
           font-size: 0.8125rem;
           font-weight: 700;
           color: var(--heading, #1e293b);
+        }
+        .ad-modal-preview-col .shop-ad-card.preview-card {
+          border-radius: 12px;
+          padding: 14px;
+          color: #ffffff;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+          position: relative;
+          overflow: hidden;
+        }
+        .ad-modal-preview-col .ad-card-top {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 10px;
+          flex-wrap: wrap;
+        }
+        .ad-modal-preview-col .ad-shop-header {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+        .ad-modal-preview-col .ad-shop-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 0.6875rem;
+          font-weight: 700;
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.2);
+          padding: 3px 7px;
+          border-radius: 5px;
+          width: fit-content;
+        }
+        .ad-modal-preview-col .ad-city-tag {
+          font-size: 0.72rem;
+          color: rgba(255, 255, 255, 0.9);
+          font-weight: 600;
+        }
+        .ad-modal-preview-col .ad-offer-pill {
+          color: #ffffff;
+          font-size: 0.6875rem;
+          font-weight: 800;
+          padding: 4px 10px;
+          border-radius: 20px;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+          white-space: nowrap;
+        }
+        .ad-modal-preview-col .ad-card-body {
+          margin-bottom: 12px;
+        }
+        .ad-modal-preview-col .ad-shop-name {
+          font-size: 1rem;
+          font-weight: 800;
+          margin: 0 0 4px;
+          color: #ffffff;
+          line-height: 1.25;
+        }
+        .ad-modal-preview-col .ad-tagline {
+          font-size: 0.8125rem;
+          font-weight: 700;
+          color: #ffc145;
+          margin: 0 0 6px;
+          line-height: 1.3;
+        }
+        .ad-modal-preview-col .ad-desc {
+          font-size: 0.75rem;
+          color: rgba(255, 255, 255, 0.88);
+          margin: 0 0 8px;
+          line-height: 1.4;
+        }
+        .ad-modal-preview-col .ad-address-snippet {
+          font-size: 0.6875rem;
+          color: rgba(255, 255, 255, 0.8);
+          background: rgba(0, 0, 0, 0.18);
+          padding: 4px 8px;
+          border-radius: 5px;
+        }
+        .ad-modal-preview-col .ad-card-actions {
+          display: flex;
+          gap: 8px;
+          margin-top: auto;
+          border-top: 1px solid rgba(255, 255, 255, 0.18);
+          padding-top: 10px;
+        }
+        .ad-modal-preview-col .btn-ad-call {
+          flex: 1;
+          background: #27ae60;
+          color: #ffffff;
+          padding: 7px 10px;
+          border-radius: 6px;
+          font-size: 0.75rem;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+        }
+        .ad-modal-preview-col .btn-ad-whatsapp {
+          flex: 1;
+          background: #25d366;
+          color: #ffffff;
+          padding: 7px 10px;
+          border-radius: 6px;
+          font-size: 0.75rem;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
         }
         .ad-modal-actions-bar {
           display: flex;

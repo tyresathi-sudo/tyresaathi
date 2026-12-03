@@ -87,7 +87,7 @@ export default function Layout() {
             padding: 0 !important;
             margin: 0 !important;
             position: relative;
-            z-index: 1 !important;
+            z-index: auto;
             box-sizing: border-box !important;
           }
         `}</style>
