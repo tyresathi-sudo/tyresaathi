@@ -55,7 +55,7 @@ export default function Search() {
       try {
         const [prodSnap, usersSnap] = await Promise.allSettled([
           getDocs(query(collection(db, "products"), where("published", "==", true), limit(100))),
-          getDocs(query(collection(db, "users"), limit(150))),
+          getDocs(query(collection(db, "users"), where("role", "in", ["shop_owner", "vendor"]), limit(150))),
         ]);
 
         if (prodSnap.status === "fulfilled" && !prodSnap.value.empty) {

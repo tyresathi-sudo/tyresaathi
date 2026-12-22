@@ -8,6 +8,7 @@ import {
   doc,
   query,
   where,
+  limit,
   serverTimestamp
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -93,7 +94,9 @@ export default function Bookings() {
   useEffect(() => {
     async function loadRealShops() {
       try {
-        const usersSnap = await getDocs(collection(db, "users"));
+        const usersSnap = await getDocs(
+          query(collection(db, "users"), where("role", "in", ["shop_owner", "vendor"]), limit(150))
+        );
         if (!usersSnap.empty) {
           const vendorDocs = usersSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))

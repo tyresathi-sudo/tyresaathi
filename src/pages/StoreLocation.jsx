@@ -31,7 +31,7 @@ import {
 import { SAMPLE_SHOPS, SHOP_PRIMARY_CATEGORIES, getCategoryByCode } from "../config/tyreCatalog";
 import { trackStoreEvent } from "../utils/analyticsTracker";
 import { db } from "../firebase";
-import { collection, getDocs, addDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, addDoc, serverTimestamp, onSnapshot, query, where, limit } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
 import { sendInAppNotification } from "../utils/notificationService";
 
@@ -231,9 +231,11 @@ export default function StoreLocation() {
   // Fetch real registered shops & products from Firestore
   useEffect(() => {
     async function loadData() {
-      // 1. Load Products
+      // 1. Load Products (scoped to published items to match Firestore rules)
       try {
-        const prodSnap = await getDocs(collection(db, "products"));
+        const prodSnap = await getDocs(
+          query(collection(db, "products"), where("published", "==", true), limit(150))
+        );
         if (!prodSnap.empty) {
           const prods = prodSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
@@ -244,9 +246,11 @@ export default function StoreLocation() {
         console.warn("Products load notice in store locator:", err);
       }
 
-      // 2. Load Registered Shops
+      // 2. Load Registered Shops (scoped to shop_owner/vendor roles)
       try {
-        const snap = await getDocs(collection(db, "users"));
+        const snap = await getDocs(
+          query(collection(db, "users"), where("role", "in", ["shop_owner", "vendor"]), limit(150))
+        );
         let loadedShops = [];
         if (!snap.empty) {
           const vendors = snap.docs
@@ -404,7 +408,7 @@ export default function StoreLocation() {
     let unsubProducts = null;
     try {
       unsubProducts = onSnapshot(
-        collection(db, "products"),
+        query(collection(db, "products"), where("published", "==", true), limit(150)),
         (snapshot) => {
           if (!snapshot.empty) {
             const prods = snapshot.docs
@@ -804,6 +808,11 @@ export default function StoreLocation() {
       return;
     }
 
+    if (!currentUser?.uid) {
+      alert("Review submit karne ke liye kripya pehle login karein.");
+      return;
+    }
+
     setSubmittingReview(true);
     try {
       const newReview = {
@@ -812,11 +821,11 @@ export default function StoreLocation() {
         shopName: ratingShop.name,
         shopPhone: ratingShop.phone || "",
         rating: Number(selectedStars),
-        reviewerName: reviewerName.trim(),
-        reviewerPhone: reviewerPhone.trim(),
-        comment: reviewComment.trim(),
+        reviewerName: reviewerName.trim().slice(0, 80),
+        reviewerPhone: reviewerPhone.trim().slice(0, 15),
+        comment: reviewComment.trim().slice(0, 1000),
         tags: selectedTags,
-        userId: currentUser?.uid || "guest",
+        userId: currentUser.uid,
         createdAt: serverTimestamp(),
         dateStr: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
       };

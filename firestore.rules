@@ -19,9 +19,11 @@ service cloud.firestore {
       );
     }
 
-    // 1. Users Collection (Authenticated directory read; protected role/subscription/verification fields)
+    // 1. Users Collection
+    // Customers' private profiles are readable only by Owner or Admin; Partner Shops are discoverable by signed-in users.
     match /users/{userId} {
-      allow read: if isAuthenticated();
+      allow read: if isOwner(userId) || isAdmin()
+        || (isAuthenticated() && resource.data.role in ['shop_owner', 'vendor']);
       allow create: if isOwner(userId)
         && (!('role' in request.resource.data) || request.resource.data.role in ['customer', 'shop_owner', 'vendor'])
         && request.resource.data.shopApproved != true
@@ -47,8 +49,17 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if resource.data.published == true
         || (isAuthenticated() && (resource.data.shopId == request.auth.uid || isAdmin()));
-      allow create: if isAuthenticated() && request.resource.data.shopId == request.auth.uid;
-      allow update, delete: if isAuthenticated() && (resource.data.shopId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated()
+        && request.resource.data.shopId == request.auth.uid
+        && request.resource.data.offerPrice is number && request.resource.data.offerPrice >= 0
+        && request.resource.data.originalPrice is number && request.resource.data.originalPrice >= 0
+        && request.resource.data.stock is number && request.resource.data.stock >= 0;
+      allow update: if isAuthenticated()
+        && (resource.data.shopId == request.auth.uid || isAdmin())
+        && request.resource.data.offerPrice is number && request.resource.data.offerPrice >= 0
+        && request.resource.data.originalPrice is number && request.resource.data.originalPrice >= 0
+        && request.resource.data.stock is number && request.resource.data.stock >= 0;
+      allow delete: if isAuthenticated() && (resource.data.shopId == request.auth.uid || isAdmin());
     }
 
     // 3. Shop Advertisements / Promotions Collection
@@ -66,17 +77,22 @@ service cloud.firestore {
         resource.data.shopId == request.auth.uid ||
         isAdmin()
       );
-      allow create: if isAuthenticated() && (
-        request.resource.data.customerId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid ||
-        isAdmin()
-      );
-      allow update: if isAuthenticated() && (
-        resource.data.customerId == request.auth.uid ||
-        resource.data.userId == request.auth.uid ||
-        resource.data.shopId == request.auth.uid ||
-        isAdmin()
-      );
+      allow create: if isAuthenticated()
+        && (request.resource.data.customerId == request.auth.uid || request.resource.data.userId == request.auth.uid || isAdmin())
+        && request.resource.data.status == 'pending'
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 100
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.matches('^[6-9][0-9]{9}$');
+      allow update: if isAdmin()
+        || (isAuthenticated() && resource.data.shopId == request.auth.uid)
+        || (
+          isAuthenticated()
+          && (resource.data.customerId == request.auth.uid || resource.data.userId == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['cancelled', 'rejected']
+        );
       allow delete: if isAdmin();
     }
 
@@ -95,33 +111,60 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );
-      allow create: if isAuthenticated() && (
-        request.resource.data.userId == request.auth.uid || isAdmin()
-      );
+      allow create: if isAuthenticated()
+        && (request.resource.data.userId == request.auth.uid || isAdmin())
+        && request.resource.data.status == 'open'
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() > 0
+        && request.resource.data.subject.size() <= 150
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 2000;
       allow update, delete: if isAdmin();
     }
 
-    // 7. Subscription Upgrade Requests (Verified by Admin / Server)
+    // 7. Subscription Upgrade Requests (Verified by Admin / Server API)
     match /subscription_requests/{reqId} {
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );
       allow create: if isAuthenticated()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending_verification';
+        && request.resource.data.status == 'pending_verification'
+        && request.resource.data.planId in ['pro_partner', 'elite_vip']
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0;
       allow update, delete: if isAdmin();
     }
 
-    // 8. In-App Notifications
+    // 8. In-App Notifications (Block mass broadcast spoofing & message tampering)
     match /notifications/{notifId} {
-      allow read, create, update: if isAuthenticated();
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() || (
+        isAuthenticated()
+        && request.resource.data.recipientId != 'all'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 600
+      );
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+      );
       allow delete: if isAdmin();
     }
 
-    // 9. Shop Reviews & Star Ratings
+    // 9. Shop Reviews & Star Ratings (Valid 1-5 rating & authentic userId)
     match /shop_reviews/{reviewId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 1000;
       allow update, delete: if isAdmin();
     }
 

@@ -89,25 +89,55 @@ export default function Subscription() {
 
     try {
       const actualAmount = launchFreeMode ? 0 : (billingCycle === "monthly" ? selectedPlan.priceMonthly : selectedPlan.priceYearly);
-      const planAmount = actualAmount;
 
-      const requestPayload = {
-        userId: user.uid,
-        userEmail: user.email || profile?.email || "",
-        shopName: profile?.shopName || "TyreSaathi Partner",
-        planId: selectedPlan.id,
-        planName: selectedPlan.name,
-        billingCycle,
-        amount: planAmount,
-        paymentMethod,
-        isLaunchOffer: launchFreeMode,
-        status: "pending_verification",
-        createdAt: new Date().toISOString(),
-        timestamp: serverTimestamp(),
-      };
+      // Prefer authenticated server-side API route on Vercel; fall back cleanly to Firestore on local Vite dev
+      let submittedViaApi = false;
+      if (typeof user?.getIdToken === "function") {
+        try {
+          const idToken = await user.getIdToken();
+          const apiResp = await fetch("/api/subscription-request", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              planId: selectedPlan.id,
+              billingCycle,
+              paymentMethod,
+              shopName: profile?.shopName || "TyreSaathi Partner",
+            }),
+          });
+          if (apiResp.ok) {
+            submittedViaApi = true;
+          } else if (apiResp.status === 401 || apiResp.status === 400 || apiResp.status === 429) {
+            const errJson = await apiResp.json().catch(() => ({}));
+            throw new Error(errJson?.error || "Subscription request rejected");
+          }
+        } catch (apiErr) {
+          if (apiErr?.message && (apiErr.message.includes("rejected") || apiErr.message.includes("Too many"))) {
+            throw apiErr;
+          }
+        }
+      }
 
-      // Submit upgrade request for server/Admin verification instead of self-activating in users/{uid}
-      await addDoc(collection(db, "subscription_requests"), requestPayload);
+      if (!submittedViaApi) {
+        const requestPayload = {
+          userId: user.uid,
+          userEmail: user.email || profile?.email || "",
+          shopName: profile?.shopName || "TyreSaathi Partner",
+          planId: selectedPlan.id,
+          planName: selectedPlan.name,
+          billingCycle,
+          amount: actualAmount,
+          paymentMethod,
+          isLaunchOffer: launchFreeMode,
+          status: "pending_verification",
+          createdAt: new Date().toISOString(),
+          timestamp: serverTimestamp(),
+        };
+        await addDoc(collection(db, "subscription_requests"), requestPayload);
+      }
 
       setProcessing(false);
       setPaymentModalOpen(false);
