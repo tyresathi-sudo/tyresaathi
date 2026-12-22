@@ -7,6 +7,7 @@ import {
   browserLocalPersistence 
 } from "firebase/auth";
 import { getStorage } from "firebase/storage";
+import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDgvUowdRyc6CIsKKSHqJHyNQnFsWQ1h_U",
@@ -18,6 +19,19 @@ const firebaseConfig = {
 };
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+
+// Enable Firebase App Check (reCAPTCHA v3) when VITE_RECAPTCHA_SITE_KEY is configured
+const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+if (typeof window !== "undefined" && recaptchaSiteKey) {
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (err) {
+    console.warn("App Check initialization notice:", err);
+  }
+}
 
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({
