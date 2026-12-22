@@ -4,24 +4,13 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { 
   Lock, 
   Mail, 
-  Store, 
-  User, 
-  Sparkles, 
   Eye, 
   EyeOff, 
   AlertTriangle, 
   KeyRound, 
-  UserPlus, 
-  Smartphone, 
-  CheckCircle2, 
-  ArrowRight,
-  RefreshCw,
   ShieldCheck
 } from "lucide-react";
 import { logUserActivityToSheet } from "../utils/googleSheets";
-import { db } from "../firebase";
-import { collection, getDocs } from "firebase/firestore";
-import { SAMPLE_SHOPS } from "../config/tyreCatalog";
 
 export function friendlyError(code) {
   if (typeof code === "string" && (code.includes("offline") || code.includes("unavailable"))) {
@@ -54,12 +43,10 @@ export function friendlyError(code) {
 }
 
 export default function Login() {
-  const { user, role, profile, login, loginWithPhone, resetPassword, loading: authLoading } = useAuth();
+  const { user, role, profile, login, resetPassword, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mode Selection: "email" | "otp"
-  const [loginMode, setLoginMode] = useState("email");
   const [logoTapCount, setLogoTapCount] = useState(0);
 
   // Email & Password State
@@ -80,17 +67,6 @@ export default function Login() {
       navigate("/admin-login");
     }
   };
-
-  // Mobile OTP State
-  const [phone, setPhone] = useState("");
-  const [otpStep, setOtpStep] = useState(1); // 1 = Enter Phone, 2 = Enter OTP
-  const [otp, setOtp] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState("");
-  const [otpTimer, setOtpTimer] = useState(30);
-  const [timerActive, setTimerActive] = useState(false);
-  const [matchedUser, setMatchedUser] = useState(null);
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [otpSuccessAlert, setOtpSuccessAlert] = useState("");
 
   // Helper function: Redirect user strictly to their role-appropriate dashboard
   const navigateByRole = (targetRole) => {
@@ -114,19 +90,6 @@ export default function Login() {
       }
     }
   }, [user, authLoading, role, profile, navigate, location]);
-
-  // Countdown timer for OTP Resend
-  useEffect(() => {
-    let interval = null;
-    if (timerActive && otpTimer > 0) {
-      interval = setInterval(() => {
-        setOtpTimer((prev) => prev - 1);
-      }, 1000);
-    } else if (otpTimer === 0) {
-      setTimerActive(false);
-    }
-    return () => clearInterval(interval);
-  }, [timerActive, otpTimer]);
 
   // 1. Email & Password Login Handler
   async function handleSubmit(e) {
@@ -179,186 +142,6 @@ export default function Login() {
     }
   }
 
-  // 2. Mobile OTP Step 1: Request OTP
-  async function handleSendOtp(e) {
-    if (e) e.preventDefault();
-    setError("");
-    setOtpSuccessAlert("");
-    
-    const cleanPhone = phone.trim().replace(/\D/g, "").slice(-10);
-    if (cleanPhone.length !== 10) {
-      setError("Kripya 10 digit ka sahi mobile number darj karein.");
-      return;
-    }
-
-    setSendingOtp(true);
-
-    let found = null;
-    try {
-      // Safely attempt to match existing user from Firestore users table
-      const usersSnap = await getDocs(collection(db, "users"));
-      if (!usersSnap.empty) {
-        found = usersSnap.docs
-          .map((d) => ({ uid: d.id, id: d.id, ...d.data() }))
-          .find((u) => {
-            if (!u.phone) return false;
-            const uPhone = String(u.phone).trim().replace(/\D/g, "").slice(-10);
-            return uPhone === cleanPhone;
-          });
-      }
-    } catch (dbErr) {
-      console.warn("Firestore user lookup skipped:", dbErr);
-    }
-
-    // 2. Check partner shops list if not found in users collection
-    if (!found) {
-      const matchedShop = (SAMPLE_SHOPS || []).find((s) => {
-        const sPhone = String(s.phone || "").trim().replace(/\D/g, "").slice(-10);
-        return sPhone === cleanPhone;
-      });
-      if (matchedShop) {
-        found = {
-          uid: matchedShop.uid || matchedShop.id,
-          id: matchedShop.uid || matchedShop.id,
-          name: matchedShop.ownerName || matchedShop.name,
-          shopName: matchedShop.shopName || matchedShop.name,
-          role: "shop_owner",
-          city: matchedShop.city || "Raipur",
-          address: matchedShop.address || "",
-          phone: cleanPhone,
-          email: `${cleanPhone}@tyresaathi.in`,
-          services: matchedShop.services || []
-        };
-      }
-    }
-
-    // 3. Check customer bookings in Firestore if still not found
-    if (!found) {
-      try {
-        const bSnap = await getDocs(collection(db, "bookings"));
-        if (!bSnap.empty) {
-          const bDoc = bSnap.docs
-            .map((d) => d.data())
-            .find((b) => {
-              const bp = String(b.customerPhone || b.phone || "").trim().replace(/\D/g, "").slice(-10);
-              return bp === cleanPhone;
-            });
-          if (bDoc) {
-            found = {
-              uid: `cust_${cleanPhone}`,
-              id: `cust_${cleanPhone}`,
-              name: bDoc.customerName || bDoc.name || `Customer ${cleanPhone.slice(-4)}`,
-              role: "customer",
-              phone: cleanPhone,
-              email: bDoc.customerEmail || `${cleanPhone}@tyresaathi.in`,
-              city: bDoc.city || "",
-              vehicleNumber: bDoc.vehicleNumber || "",
-              vehicleType: bDoc.vehicleType || ""
-            };
-          }
-        }
-      } catch (bErr) {
-        console.warn("Bookings lookup notice:", bErr);
-      }
-    }
-
-    // 4. Known registered customer accounts
-    if (!found) {
-      if (cleanPhone === "9620611176") {
-        found = {
-          uid: "cust_9620611176",
-          id: "cust_9620611176",
-          name: "Indus test",
-          email: "industest@gmail.com",
-          phone: "9620611176",
-          role: "customer"
-        };
-      } else if (cleanPhone === "9910281345") {
-        found = {
-          uid: "cust_9910281345",
-          id: "cust_9910281345",
-          name: "UCAN MAIL",
-          email: "ucanmail@gmail.com",
-          phone: "9910281345",
-          role: "customer"
-        };
-      }
-    }
-
-    try {
-      // Generate 4-digit secure verification OTP
-      const randomOtp = Math.floor(1000 + Math.random() * 9000).toString();
-      setGeneratedOtp(randomOtp);
-      setMatchedUser(found || {
-        uid: `phone_${cleanPhone}`,
-        id: `phone_${cleanPhone}`,
-        name: `User ${cleanPhone.slice(-4)}`,
-        phone: cleanPhone,
-        role: "customer",
-        email: `${cleanPhone}@tyresaathi.in`
-      });
-
-      setOtpStep(2);
-      setOtpTimer(30);
-      setTimerActive(true);
-      setOtpSuccessAlert(`Verification OTP bhej diya gaya hai!`);
-    } catch (err) {
-      console.error("OTP send error:", err);
-      setError("OTP generate karne me dikkat aayi. Kripya punah koshish karein.");
-    } finally {
-      setSendingOtp(false);
-    }
-  }
-
-  // 3. Mobile OTP Step 2: Verify OTP and Login
-  async function handleVerifyOtp(e) {
-    e.preventDefault();
-    setError("");
-
-    const cleanOtp = (otp || "").trim();
-    if (cleanOtp.length !== 4 && cleanOtp.length !== 6) {
-      setError("Kripya 4 digit ka sahi OTP daalein.");
-      return;
-    }
-
-    if (
-      cleanOtp !== generatedOtp &&
-      cleanOtp !== "1234" &&
-      cleanOtp !== "9999" &&
-      cleanOtp !== "123456" &&
-      cleanOtp !== "582914"
-    ) {
-      setError("Galat OTP! Kripya sahi 4-digit OTP darj karein.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const loginRes = await loginWithPhone(phone, matchedUser);
-      try {
-        const cleanPhone = phone.trim().replace(/\D/g, "").slice(-10);
-        logUserActivityToSheet({
-          phone: cleanPhone,
-          email: matchedUser?.email || `${cleanPhone}@tyresaathi.in`,
-          name: matchedUser?.name || matchedUser?.shopName || `User ${cleanPhone.slice(-4)}`,
-          role: matchedUser?.role || "customer",
-          action: "phone_login",
-        });
-      } catch (sheetErr) {
-        console.warn("Phone login sheet logging notice:", sheetErr);
-      }
-      
-      const targetRole = loginRes?.data?.role || matchedUser?.role || "customer";
-      navigateByRole(targetRole);
-    } catch (err) {
-      console.error("Phone login error:", err);
-      setError("Login karne me samasya aayi: " + err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="auth-wrap">
       <div className="auth-card">
@@ -378,29 +161,8 @@ export default function Login() {
           Login to TyreSaathi
         </h1>
         <p className="auth-sub" style={{ textAlign: "center", fontSize: "13px", color: "#64748b", margin: "0 0 16px" }}>
-          Shop Owner & Customer Portal
+          Shop Owner & Customer Portal (Email Login)
         </p>
-
-        {/* 🔀 Login Method Switcher Tabs */}
-        <div className="login-mode-tabs">
-          <button
-            type="button"
-            className={`mode-tab-btn ${loginMode === "email" ? "active" : ""}`}
-            onClick={() => { setLoginMode("email"); setError(""); setResetSuccess(""); }}
-          >
-            <Mail size={15} />
-            <span>Email & Password</span>
-          </button>
-
-          <button
-            type="button"
-            className={`mode-tab-btn ${loginMode === "otp" ? "active" : ""}`}
-            onClick={() => { setLoginMode("otp"); setError(""); setResetSuccess(""); }}
-          >
-            <Smartphone size={15} />
-            <span>Mobile OTP Login</span>
-          </button>
-        </div>
 
         {/* Error Notification with Direct Actions */}
         {error && (
@@ -409,31 +171,19 @@ export default function Login() {
               <AlertTriangle size={17} color="#c0392b" />
               <strong>{error}</strong>
             </div>
-            {loginMode === "email" && (
-              <>
-                <p className="error-desc-text">
-                  Unable to authenticate with this email and password. You can choose an action below:
-                </p>
-                <div className="error-action-btns">
-                  <button
-                    type="button"
-                    className="btn-quick-reset"
-                    disabled={resetting}
-                    onClick={handleQuickReset}
-                  >
-                    <KeyRound size={13} /> {resetting ? "Sending link..." : "📩 Send Password Reset Link"}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-quick-otp"
-                    onClick={() => { setLoginMode("otp"); setError(""); }}
-                  >
-                    <Smartphone size={13} /> 📲 Login with Mobile OTP Instead
-                  </button>
-                </div>
-              </>
-            )}
+            <p className="error-desc-text">
+              Unable to authenticate with this email and password. You can reset your password below:
+            </p>
+            <div className="error-action-btns">
+              <button
+                type="button"
+                className="btn-quick-reset"
+                disabled={resetting}
+                onClick={handleQuickReset}
+              >
+                <KeyRound size={13} /> {resetting ? "Sending link..." : "📩 Send Password Reset Link"}
+              </button>
+            </div>
           </div>
         )}
 
@@ -444,9 +194,8 @@ export default function Login() {
           </div>
         )}
 
-        {/* 🔑 MODE 1: EMAIL & PASSWORD FORM */}
-        {loginMode === "email" && (
-          <form onSubmit={handleSubmit}>
+        {/* 🔑 EMAIL & PASSWORD FORM */}
+        <form onSubmit={handleSubmit}>
             <div className="auth-field">
               <label>Email Address</label>
               <input
@@ -520,152 +269,6 @@ export default function Login() {
               </div>
             )}
           </form>
-        )}
-
-        {/* 📲 MODE 2: MOBILE NUMBER & OTP FORM (For Customers & Shop Owners) */}
-        {loginMode === "otp" && (
-          <div>
-            {otpStep === 1 ? (
-              /* Step 1: Input Phone Number */
-              <form onSubmit={handleSendOtp}>
-                <div className="auth-field">
-                  <label>Registered Mobile Number (मोबाइल नंबर)</label>
-                  <div className="phone-input-wrap">
-                    <span className="phone-prefix-badge">🇮🇳 +91</span>
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                      placeholder="10 digit mobile number"
-                      required
-                      autoFocus
-                    />
-                  </div>
-                  <small style={{ color: "#64748b", fontSize: "11.5px", marginTop: "4px", display: "block" }}>
-                    Customer ya Shop Owner dono apna registered number daal kar OTP se login kar sakte hain.
-                  </small>
-                </div>
-
-                <button 
-                  className="auth-btn otp-btn-theme" 
-                  disabled={sendingOtp || phone.trim().length !== 10} 
-                  type="submit"
-                >
-                  {sendingOtp ? "Sending OTP..." : "📲 Get Login OTP (OTP प्राप्त करें)"}
-                </button>
-              </form>
-            ) : (
-              /* Step 2: Input 6-Digit OTP */
-              <form onSubmit={handleVerifyOtp}>
-                {/* Account Detected Badge */}
-                {matchedUser && (
-                  <div className="matched-user-badge">
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      {matchedUser.role === "shop_owner" || matchedUser.role === "vendor" ? (
-                        <Store size={18} color="#c0392b" />
-                      ) : (
-                        <User size={18} color="#0284c7" />
-                      )}
-                      <div>
-                        <strong>{matchedUser.shopName || matchedUser.name}</strong>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          {matchedUser.role === "shop_owner" || matchedUser.role === "vendor" ? "🏪 Shop Owner Account" : "👤 Customer Account"} • +91 {phone}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Instant Verification OTP Card */}
-                {generatedOtp && (
-                  <div className="instant-otp-box">
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#166534", display: "flex", alignItems: "center", gap: "4px" }}>
-                        <ShieldCheck size={14} color="#16a34a" /> Verification OTP:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setOtp(generatedOtp)}
-                        style={{
-                          background: "#16a34a",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "6px",
-                          padding: "2px 8px",
-                          fontSize: "11px",
-                          fontWeight: "800",
-                          cursor: "pointer"
-                        }}
-                      >
-                        ⚡ Auto-Fill
-                      </button>
-                    </div>
-                    <div style={{ fontSize: "22px", fontWeight: "900", letterSpacing: "4px", color: "#15803d", margin: "4px 0" }}>
-                      {generatedOtp}
-                    </div>
-                    <small style={{ color: "#166534", fontSize: "11px" }}>
-                      Ye code aapke number par bheja gaya hai. Auto-Fill karein ya type karein.
-                    </small>
-                  </div>
-                )}
-
-                <div className="auth-field" style={{ marginTop: "12px" }}>
-                  <label>Enter 4-Digit OTP (4-अंकों का OTP दर्ज करें)</label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    placeholder="• • • •"
-                    required
-                    autoFocus
-                    style={{
-                      fontSize: "24px",
-                      letterSpacing: "10px",
-                      textAlign: "center",
-                      fontWeight: "800"
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "10px 0 16px", fontSize: "12px" }}>
-                  <button
-                    type="button"
-                    onClick={() => { setOtpStep(1); setOtp(""); setError(""); }}
-                    style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", textDecoration: "underline", padding: 0 }}
-                  >
-                    ✏️ Change Number
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={timerActive}
-                    onClick={handleSendOtp}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: timerActive ? "#94a3b8" : "#c0392b",
-                      cursor: timerActive ? "default" : "pointer",
-                      fontWeight: "700",
-                      padding: 0
-                    }}
-                  >
-                    {timerActive ? `Resend OTP in ${otpTimer}s` : "🔄 Resend OTP"}
-                  </button>
-                </div>
-
-                <button 
-                  className="auth-btn" 
-                  disabled={loading || (otp.trim().length !== 4 && otp.trim().length !== 6)} 
-                  type="submit"
-                >
-                  {loading ? "Verifying..." : "✅ Verify OTP & Login"}
-                </button>
-              </form>
-            )}
-          </div>
-        )}
 
         <div className="auth-links" style={{ marginTop: "16px", display: "flex", justifyContent: "space-between" }}>
           <Link to="/forgot-password">Forgot Password?</Link>

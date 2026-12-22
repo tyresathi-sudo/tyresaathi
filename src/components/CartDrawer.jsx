@@ -124,6 +124,8 @@ export default function CartDrawer() {
     const orderRecord = {
       id: bookingId,
       bookingId: bookingId,
+      customerId: user?.uid || null,
+      userId: user?.uid || null,
       shopId: firstShopId,
       shopName: firstShopName,
       customerName: customerName.trim(),

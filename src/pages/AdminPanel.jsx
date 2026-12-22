@@ -1382,7 +1382,7 @@ export default function AdminPanel() {
     phone: "",
     role: "Support & Ticket Executive",
     roleKey: "support",
-    passcode: "582914",
+    passcode: "",
     status: "active",
     permissions: ["tickets", "bookings"],
     notes: ""
@@ -1417,7 +1417,7 @@ export default function AdminPanel() {
       phone: staff.phone,
       role: staff.role,
       roleKey: staff.roleKey || "custom",
-      passcode: staff.passcode || "582914",
+      passcode: staff.passcode || "",
       status: staff.status || "active",
       permissions: staff.permissions || ["tickets"],
       notes: staff.notes || ""
@@ -1434,7 +1434,7 @@ export default function AdminPanel() {
     const cleanEmail = quickEmail.trim().toLowerCase();
     const existing = staffList.find((s) => s.email.toLowerCase() === cleanEmail);
     if (existing) {
-      alert(`Ye email (${cleanEmail}) pehle se staff list me shamil hai! PIN: ${existing.passcode || "582914"}`);
+      alert(`Ye email (${cleanEmail}) pehle se staff list me shamil hai!`);
       return;
     }
 
@@ -1485,7 +1485,7 @@ export default function AdminPanel() {
     const text = `🔐 TyreSaathi Admin Access Credentials:
 👤 Name: ${staff.name}
 ✉️ Email: ${staff.email}
-🔑 PIN / Passcode: ${staff.passcode || "582914"}
+🔑 PIN / Passcode: ${staff.passcode || "(Set via Firebase Auth)"}
 🎯 Role: ${staff.role}
 🌐 Admin Portal: ${window.location.origin}/admin`;
     navigator.clipboard.writeText(text);
@@ -1498,12 +1498,12 @@ export default function AdminPanel() {
 Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya gaya hai.
 
 ✉️ *Login Email:* ${staff.email}
-🔑 *Access PIN:* ${staff.passcode || "582914"}
+🔑 *Access PIN:* ${staff.passcode || "(Set via Firebase Auth)"}
 🎯 *Assigned Role:* ${staff.role}
 🌐 *Admin Link:* ${window.location.origin}/admin
 
 *(Note: Sensitive data such as Bank/UPI is locked to Super Admin)*`);
-    window.open(`https://wa.me/?text=${text}`, "_blank");
+    window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
   };
 
   const handleSaveStaff = async (e) => {
@@ -6658,7 +6658,7 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
                     })
                     .map((s) => {
                       const isPinVisible = visiblePinMap[s.id] !== false;
-                      const pinDisplay = s.passcode || "582914";
+                      const pinDisplay = s.passcode || "—";
                       const isCopied = copiedStaffId === s.id;
 
                       return (
