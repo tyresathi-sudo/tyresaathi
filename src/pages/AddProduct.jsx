@@ -24,7 +24,12 @@ import {
   POPULAR_SIZES, 
   POPULAR_PATTERNS 
 } from "../config/tyreCatalog";
-import { compressImage } from "../utils/imageOptimizer";
+import { compressImageWithinLimit, formatFileSize } from "../utils/imageOptimizer";
+
+// 📸 Photo Upload Size Rules: Min 10 KB, Max Saved Size 2 MB (Auto-Compress up to 25 MB camera files)
+const MIN_PHOTO_BYTES = 10 * 1024; // 10 KB minimum
+const MAX_SAVED_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB max saved/uploaded size
+const MAX_RAW_CAMERA_BYTES = 25 * 1024 * 1024; // 25 MB raw camera file cap before auto-compression
 
 // 🌟 Product Type Selector
 const PRODUCT_TYPES = [
@@ -56,6 +61,8 @@ export default function AddProduct() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(edit);
   const [uploadingSlot, setUploadingSlot] = useState(null);
+  const [photoError, setPhotoError] = useState("");
+  const [slotSizeInfo, setSlotSizeInfo] = useState({});
 
   // Form State with 4 photo slots (Clean state for step-by-step filling)
   const [form, setForm] = useState({
@@ -155,26 +162,64 @@ export default function AddProduct() {
     });
   };
 
-  // Upload individual photo slot (1 to 4) with instant preview & compression
+  // Upload individual photo slot (1 to 4) with Min/Max bounds & Auto-Compression (< 2 MB)
   const handleSlotPhotoUpload = async (slotIndex, file) => {
     if (!file) return;
+    setPhotoError("");
+
+    // Validate image type
+    if (!file.type || !file.type.startsWith("image/")) {
+      setPhotoError("कृपया केवल इमेज फाइल (JPG, PNG, WebP) ही चुनें।");
+      return;
+    }
+
+    // Validate minimum photo size (10 KB) to prevent blank/corrupt files
+    if (file.size < MIN_PHOTO_BYTES) {
+      setPhotoError(`यह फोटो बहुत छोटी है (${formatFileSize(file.size)})। कृपया कम से कम 10 KB की साफ फोटो चुनें।`);
+      return;
+    }
+
+    // Safety cap for massive raw files (> 25 MB)
+    if (file.size > MAX_RAW_CAMERA_BYTES) {
+      setPhotoError(`फोटो साइज ${formatFileSize(file.size)} बहुत ज़्यादा है। कृपया 25 MB से कम की फोटो चुनें (2 MB से बड़ी फोटो अपने-आप 2 MB के अंदर कंप्रेस हो जाएंगी)।`);
+      return;
+    }
+
     setUploadingSlot(slotIndex);
 
     try {
-      // 1. Instant client-side compression (reduces 10MB camera photo to 100-200KB)
-      const { blob, dataUrl } = await compressImage(file, 1000, 1000, 0.82);
+      // 1. Adaptive compression: ensures any photo (even 2–25 MB camera photo) stays strictly under 2 MB
+      const { blob, dataUrl, originalSize, finalSize } = await compressImageWithinLimit(file, {
+        targetMaxBytes: MAX_SAVED_PHOTO_BYTES,
+        maxWidth: 1400,
+        maxHeight: 1400,
+        initialQuality: 0.86,
+      });
 
-      // 2. Set optimized preview immediately so the photo appears right away
+      const savedBytes = blob?.size || finalSize || 0;
+      const isAutoCompressed = originalSize > MAX_SAVED_PHOTO_BYTES || savedBytes < originalSize;
+
+      // 2. Set optimized preview & size metadata immediately
       setForm((prev) => {
         const newImages = [...prev.images];
         newImages[slotIndex] = dataUrl;
         return { ...prev, images: newImages };
       });
 
-      // 3. Resilient background upload to Firebase Storage with safety timeout
-      try {
-        const uid = activeUser?.uid || "demo_shop";
-        const storageRef = ref(storage, `products/${uid}/${Date.now()}-slot${slotIndex}.jpg`);
+      setSlotSizeInfo((prev) => ({
+        ...prev,
+        [slotIndex]: {
+          originalSize,
+          finalSize: savedBytes,
+          compressed: isAutoCompressed,
+        },
+      }));
+
+      // 3. Resilient background upload to Firebase Storage with 12s safety timeout
+      if (activeUser?.uid) {
+        try {
+          const uid = activeUser.uid;
+          const storageRef = ref(storage, `products/${uid}/${Date.now()}-slot${slotIndex}.jpg`);
         
         const uploadTask = (async () => {
           await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
@@ -182,7 +227,7 @@ export default function AddProduct() {
         })();
 
         const timeoutTask = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error("Storage timeout")), 5000)
+          setTimeout(() => reject(new Error("Storage timeout")), 12000)
         );
 
         const remoteUrl = await Promise.race([uploadTask, timeoutTask]);
@@ -194,11 +239,36 @@ export default function AddProduct() {
           });
         }
       } catch (uploadError) {
-        console.warn("Storage upload timed out or failed, using optimized local dataUrl:", uploadError);
+        console.warn("Storage upload timed out or failed, using Firestore-safe compressed dataUrl:", uploadError);
+        // Ensure Firestore document stays well below 1 MB even with 4 slots in offline/fallback mode
+        if (savedBytes > 220 * 1024) {
+          const safeFallback = await compressImageWithinLimit(file, {
+            targetMaxBytes: 210 * 1024,
+            maxWidth: 960,
+            maxHeight: 960,
+            initialQuality: 0.72,
+          });
+          if (safeFallback?.dataUrl) {
+            setForm((prev) => {
+              const newImages = [...prev.images];
+              newImages[slotIndex] = safeFallback.dataUrl;
+              return { ...prev, images: newImages };
+            });
+            setSlotSizeInfo((prev) => ({
+              ...prev,
+              [slotIndex]: {
+                originalSize,
+                finalSize: safeFallback.finalSize,
+                compressed: true,
+              },
+            }));
+          }
+        }
+      }
       }
     } catch (err) {
       console.error("Image processing error:", err);
-      alert("Photo process karne me dikkat aayi. Kripya dobara koshish karein.");
+      setPhotoError("फोटो प्रोसेस करने में दिक्कत आई। कृपया दूसरी साफ फोटो चुनें।");
     } finally {
       setUploadingSlot(null);
     }
@@ -209,6 +279,11 @@ export default function AddProduct() {
       const newImages = [...prev.images];
       newImages[slotIndex] = "";
       return { ...prev, images: newImages };
+    });
+    setSlotSizeInfo((prev) => {
+      const next = { ...prev };
+      delete next[slotIndex];
+      return next;
     });
   };
 
@@ -242,6 +317,12 @@ export default function AddProduct() {
       return;
     }
 
+    if (!activeUser?.uid) {
+      alert("Product list karne ke liye kripya pehle login karein.");
+      navigate("/login");
+      return;
+    }
+
     // Filter out empty image slots
     const validImages = form.images.filter((img) => img && img.trim() !== "");
 
@@ -260,7 +341,7 @@ export default function AddProduct() {
         offerPrice: Number(form.offerPrice || 0),
         stock: form.productType === "service" ? 999 : Number(form.stock || 1),
         published: !isDraft,
-        shopId: activeUser?.uid || "demo_shop",
+        shopId: activeUser.uid,
         shopName: activeProfile?.shopName || "TyreSaathi Partner Shop",
         shopPhone: activeProfile?.phone || "",
         updatedAt: serverTimestamp(),
@@ -551,16 +632,24 @@ export default function AddProduct() {
                   <span className="step-num">3</span> Upload 4 Photos (4 फोटो अपलोड करें)
                 </h3>
                 <p className="section-subtext">
-                  4 alag-alag angles se photo lagayein taaki customer aasani se pasand kare.
+                  4 alag-alag angles se photo lagayein • <strong>Min: 10 KB | Max Saved: 2 MB</strong> (2 MB से बड़ी कैमरा फोटो अपने-आप 2 MB के अंदर कंप्रेस हो जाएंगी)
                 </p>
               </div>
               <span className="photos-counter-tag">{activeImagesCount} / 4 Uploaded</span>
             </div>
 
+            {photoError && (
+              <div className="photo-limit-error-banner">
+                <span>⚠️ {photoError}</span>
+                <button type="button" onClick={() => setPhotoError("")} aria-label="Dismiss">✕</button>
+              </div>
+            )}
+
             <div className="four-photo-slots-grid">
               {PHOTO_SLOTS.map((slot) => {
                 const imgUrl = form.images[slot.id];
                 const isUploading = uploadingSlot === slot.id;
+                const sizeMeta = slotSizeInfo[slot.id];
 
                 return (
                   <div key={slot.id} className="photo-slot-box">
@@ -571,6 +660,13 @@ export default function AddProduct() {
                     {imgUrl ? (
                       <div className="slot-img-preview-wrap">
                         <img src={imgUrl} alt={slot.title} className="slot-preview-img" />
+                        {sizeMeta && (
+                          <span className="slot-size-badge" title="Optimized Saved Size">
+                            {sizeMeta.originalSize > MAX_SAVED_PHOTO_BYTES
+                              ? `${formatFileSize(sizeMeta.originalSize)} → ${formatFileSize(sizeMeta.finalSize)}`
+                              : formatFileSize(sizeMeta.finalSize)}
+                          </span>
+                        )}
                         <button
                           type="button"
                           className="slot-remove-btn"
@@ -584,20 +680,25 @@ export default function AddProduct() {
                       <label className="slot-upload-dropzone">
                         <input
                           type="file"
-                          accept="image/*"
-                          onChange={(e) => handleSlotPhotoUpload(slot.id, e.target.files[0])}
+                          accept="image/jpeg,image/png,image/webp,image/*"
+                          onChange={(e) => {
+                            const selectedFile = e.target.files?.[0];
+                            e.target.value = "";
+                            if (selectedFile) handleSlotPhotoUpload(slot.id, selectedFile);
+                          }}
                           style={{ display: "none" }}
                         />
                         {isUploading ? (
                           <div className="uploading-spinner-box">
                             <span className="upload-spin" />
-                            <span>Uploading...</span>
+                            <span>Optimizing & Uploading...</span>
                           </div>
                         ) : (
                           <>
                             <Camera size={20} className="camera-icon-muted" />
                             <span className="slot-cta-text">+ Add Photo</span>
                             <small className="slot-desc-text">{slot.desc}</small>
+                            <span className="slot-limit-chip">10 KB – 2 MB (Auto-Compress)</span>
                           </>
                         )}
                       </label>
@@ -665,7 +766,7 @@ export default function AddProduct() {
                     type="text"
                     value={form.warranty}
                     onChange={(e) => updateField("warranty", e.target.value)}
-                    placeholder="उदा: 5 Years Warranty (वैकल्पिक)"
+                    placeholder="उदा: Company Warranty / Guarantee Details (वैकल्पिक)"
                     className="smart-text-input"
                   />
                 </div>
@@ -677,7 +778,7 @@ export default function AddProduct() {
               <textarea
                 value={form.description}
                 onChange={(e) => updateField("description", e.target.value)}
-                placeholder="उदा: नई फिटिंग उपलब्ध, 5 साल वारंटी, तुरंत डिलीवरी..."
+                placeholder="उदा: नई फिटिंग उपलब्ध, बढ़िया क्वालिटी, तुरंत डिलीवरी..."
                 rows={3}
                 className="smart-textarea"
               />
@@ -1253,6 +1354,51 @@ export default function AddProduct() {
           text-align: center;
           word-break: break-word;
           max-width: 100%;
+        }
+        .slot-limit-chip {
+          margin-top: 2px;
+          font-size: 0.68rem;
+          font-weight: 700;
+          color: #475569;
+          background: #e2e8f0;
+          padding: 2px 8px;
+          border-radius: 9999px;
+        }
+        .photo-limit-error-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          background: #fef2f2;
+          border: 1.5px solid #fca5a5;
+          color: #b91c1c;
+          border-radius: 10px;
+          padding: 10px 14px;
+          font-size: 0.84rem;
+          font-weight: 700;
+          margin-bottom: 14px;
+        }
+        .photo-limit-error-banner button {
+          background: transparent;
+          border: none;
+          color: #b91c1c;
+          font-weight: 800;
+          cursor: pointer;
+          font-size: 14px;
+          padding: 2px 6px;
+        }
+        .slot-size-badge {
+          position: absolute;
+          top: 8px;
+          left: 8px;
+          background: rgba(15, 23, 42, 0.85);
+          color: #4ade80;
+          font-size: 0.7rem;
+          font-weight: 700;
+          padding: 3px 8px;
+          border-radius: 6px;
+          border: 1px solid rgba(74, 222, 128, 0.35);
+          backdrop-filter: blur(4px);
         }
         .slot-img-preview-wrap {
           position: relative;

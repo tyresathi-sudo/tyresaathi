@@ -57,7 +57,14 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
   // Handle Photo Upload
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (file.type && !allowedTypes.includes(file.type)) {
+      alert("Kripya keval JPG, PNG ya WebP photo hi chunein!");
+      return;
+    }
 
     if (file.size > 5 * 1024 * 1024) {
       alert("Kripya 5MB se chhota photo chunein!");
@@ -375,20 +382,25 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
 
       {/* 🌟 Add New Offer Modal (Admin Only) */}
       {isAdmin && modalOpen && (
-        <div className="modal-backdrop" onClick={() => setModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Megaphone size={20} color="#c0392b" />
-                <h3 className="modal-title">Apni Shop Ka Naya Offer Ad Lagayein</h3>
+        <div className="ad-slider-modal-backdrop" onClick={() => setModalOpen(false)}>
+          <div className="ad-slider-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="ad-slider-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div className="ad-slider-header-icon">
+                  <Megaphone size={19} color="#c0392b" />
+                </div>
+                <div>
+                  <h3 className="ad-slider-modal-title">Apni Shop Ka Naya Offer Ad Lagayein</h3>
+                  <small className="ad-slider-modal-sub">Home Page Carousel Slider par live offer dikhayein</small>
+                </div>
               </div>
-              <button className="modal-close-btn" onClick={() => setModalOpen(false)}>
-                <X size={20} />
+              <button type="button" className="ad-slider-close-btn" onClick={() => setModalOpen(false)} aria-label="Close">
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateAd} className="modal-form">
-              <div className="modal-field">
+            <form onSubmit={handleCreateAd} className="ad-slider-modal-form">
+              <div className="ad-slider-field">
                 <label>Shop / Business Name *</label>
                 <input
                   type="text"
@@ -399,8 +411,8 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 />
               </div>
 
-              <div className="modal-grid-2">
-                <div className="modal-field">
+              <div className="ad-slider-grid-2">
+                <div className="ad-slider-field">
                   <label>Offer Badge (बैज) *</label>
                   <input
                     type="text"
@@ -411,7 +423,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                   />
                 </div>
 
-                <div className="modal-field">
+                <div className="ad-slider-field">
                   <label>City / Area *</label>
                   <input
                     type="text"
@@ -423,7 +435,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 </div>
               </div>
 
-              <div className="modal-field">
+              <div className="ad-slider-field">
                 <label>Offer Main Tagline (आकर्षक हेडलाइन) *</label>
                 <input
                   type="text"
@@ -434,7 +446,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 />
               </div>
 
-              <div className="modal-field">
+              <div className="ad-slider-field">
                 <label>Offer Description / Details *</label>
                 <textarea
                   rows={2}
@@ -445,8 +457,8 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 />
               </div>
 
-              <div className="modal-grid-2">
-                <div className="modal-field">
+              <div className="ad-slider-grid-2">
+                <div className="ad-slider-field">
                   <label>Phone Number (Call) *</label>
                   <input
                     type="tel"
@@ -457,7 +469,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                   />
                 </div>
 
-                <div className="modal-field">
+                <div className="ad-slider-field">
                   <label>WhatsApp Number *</label>
                   <input
                     type="tel"
@@ -469,7 +481,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 </div>
               </div>
 
-              <div className="modal-field">
+              <div className="ad-slider-field">
                 <label>Shop Full Address</label>
                 <input
                   type="text"
@@ -480,16 +492,16 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
               </div>
 
               {/* 📸 Shop Photo / Offer Poster Image Upload */}
-              <div className="modal-field" style={{ background: "rgba(0,0,0,0.02)", padding: "12px", borderRadius: "10px", border: "1.5px dashed var(--border, #cbd5e1)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <label style={{ fontWeight: "700", display: "flex", alignItems: "center", gap: "6px", margin: 0, fontSize: "13px" }}>
+              <div className="ad-slider-upload-box">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                  <label style={{ fontWeight: "700", display: "flex", alignItems: "center", gap: "6px", margin: 0, fontSize: "12.5px", color: "#1e293b" }}>
                     <Camera size={15} color="#c0392b" /> Shop Photo / Offer Image (दुकान या ऑफर का फोटो)
                   </label>
                   {newAd.imageUrl && (
                     <button
                       type="button"
                       onClick={() => setNewAd((prev) => ({ ...prev, imageUrl: "" }))}
-                      style={{ background: "none", border: "none", color: "#e74c3c", fontSize: "11.5px", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "3px" }}
+                      style={{ background: "#fee2e2", border: "1px solid #fecaca", borderRadius: "6px", padding: "3px 8px", color: "#dc2626", fontSize: "11px", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "3px" }}
                     >
                       <Trash2 size={12} /> Remove
                     </button>
@@ -497,17 +509,17 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 </div>
 
                 {newAd.imageUrl ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", background: "var(--surface, #fff)", padding: "8px", borderRadius: "8px", border: "1px solid var(--border, #e2e8f0)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", background: "#ffffff", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                     <img
                       src={newAd.imageUrl}
                       alt="Offer Preview"
                       style={{ width: "70px", height: "52px", objectFit: "cover", borderRadius: "6px" }}
                     />
                     <div style={{ flex: 1 }}>
-                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#27ae60", display: "block" }}>
+                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#16a34a", display: "block" }}>
                         ✅ Photo Uploaded
                       </span>
-                      <small style={{ color: "var(--text-muted, #64748b)", fontSize: "11px" }}>
+                      <small style={{ color: "#64748b", fontSize: "11px" }}>
                         Slider banner par offer details ke sath dikhegi.
                       </small>
                     </div>
@@ -524,21 +536,8 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                     />
                     <label
                       htmlFor="carousel-ad-photo-file"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "6px",
-                        padding: "11px",
-                        borderRadius: "8px",
-                        background: "var(--surface, #fff)",
-                        border: "1.5px dashed #c0392b",
-                        color: "#c0392b",
-                        fontWeight: "700",
-                        fontSize: "12.5px",
-                        cursor: uploadingImage ? "not-allowed" : "pointer",
-                        textAlign: "center"
-                      }}
+                      className="ad-slider-upload-trigger"
+                      style={{ cursor: uploadingImage ? "not-allowed" : "pointer" }}
                     >
                       {uploadingImage ? (
                         <>
@@ -550,7 +549,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                         </>
                       )}
                     </label>
-                    <small style={{ color: "var(--text-muted, #64748b)", fontSize: "10.5px", display: "block", marginTop: "3px" }}>
+                    <small style={{ color: "#64748b", fontSize: "11px", display: "block", marginTop: "5px" }}>
                       * Optional (Max 5MB). Photo lagane se ad zyada aakarshak dikhta hai.
                     </small>
                   </div>
@@ -558,14 +557,14 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
               </div>
 
               {/* Theme Color Picker */}
-              <div className="modal-field">
+              <div className="ad-slider-field">
                 <label>Select Banner Style / Color</label>
-                <div className="theme-options-grid">
+                <div className="ad-slider-themes-grid">
                   {AD_THEMES.map((theme) => (
                     <button
                       key={theme.id}
                       type="button"
-                      className={`theme-chip ${newAd.themeId === theme.id ? "theme-chip-active" : ""}`}
+                      className={`ad-slider-theme-chip ${newAd.themeId === theme.id ? "theme-chip-active" : ""}`}
                       style={{ background: theme.gradient }}
                       onClick={() => setNewAd({ ...newAd, themeId: theme.id })}
                     >
@@ -575,11 +574,11 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
                 </div>
               </div>
 
-              <div className="modal-actions">
-                <button type="button" className="btn-cancel" onClick={() => setModalOpen(false)}>
+              <div className="ad-slider-modal-actions">
+                <button type="button" className="ad-slider-btn-cancel" onClick={() => setModalOpen(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-submit-ad" disabled={submitting}>
+                <button type="submit" className="ad-slider-btn-submit" disabled={submitting}>
                   {submitting ? "Publishing..." : "🚀 Live Home Slider Par Lagayein"}
                 </button>
               </div>
@@ -934,129 +933,222 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
           box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
         }
 
-        /* Modal */
-        .modal-backdrop {
+        /* Modal - Clean Light Enterprise Styling */
+        .ad-slider-modal-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.75);
-          backdrop-filter: blur(6px);
+          background: rgba(15, 23, 42, 0.65);
+          backdrop-filter: blur(5px);
+          -webkit-backdrop-filter: blur(5px);
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 999;
-          padding: 16px;
-        }
-
-        .modal-card {
-          background: #1c1c1e;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 18px;
-          max-width: 540px;
-          width: 100%;
-          padding: 22px;
-          box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
-          max-height: 90vh;
+          z-index: 99999;
+          padding: 20px 16px;
           overflow-y: auto;
-          color: #f2f1ed;
         }
 
-        .modal-header {
+        .ad-slider-modal-card {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 18px;
+          max-width: 560px;
+          width: 100%;
+          padding: 20px 22px;
+          box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.3);
+          max-height: min(90vh, 90dvh);
+          margin: auto;
+          overflow-y: auto;
+          color: #0f172a;
+        }
+
+        .ad-slider-modal-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 16px;
+          gap: 12px;
+          padding-bottom: 12px;
+          margin-bottom: 14px;
+          border-bottom: 1px solid #e2e8f0;
+          position: sticky;
+          top: -20px;
+          background: #ffffff;
+          padding-top: 14px;
+          margin-top: -14px;
+          z-index: 5;
         }
 
-        .modal-title {
-          font-size: 17px;
+        .ad-slider-header-icon {
+          width: 36px;
+          height: 36px;
+          border-radius: 10px;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .ad-slider-modal-title {
+          font-size: 16px;
           font-weight: 800;
-          color: #ffffff;
+          color: #0f172a;
           margin: 0;
+          line-height: 1.25;
         }
 
-        .modal-close-btn {
-          background: transparent;
-          border: none;
-          color: #a8acb3;
+        .ad-slider-modal-sub {
+          font-size: 11.5px;
+          color: #64748b;
+          font-weight: 500;
+          display: block;
+          margin-top: 2px;
+        }
+
+        .ad-slider-close-btn {
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+          border-radius: 50%;
+          width: 32px;
+          height: 32px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #64748b;
           cursor: pointer;
+          flex-shrink: 0;
+          transition: all 0.15s ease;
+        }
+        .ad-slider-close-btn:hover {
+          background: #fee2e2;
+          color: #dc2626;
+          border-color: #fca5a5;
         }
 
-        .modal-form {
+        .ad-slider-modal-form {
           display: flex;
           flex-direction: column;
           gap: 12px;
         }
 
-        .modal-field {
+        .ad-slider-field {
           display: flex;
           flex-direction: column;
           gap: 4px;
         }
 
-        .modal-field label {
+        .ad-slider-field label {
           font-size: 12px;
-          font-weight: 600;
-          color: #cbd5e1;
+          font-weight: 700;
+          color: #334155;
         }
 
-        .modal-field input, .modal-field textarea {
-          background: #121214;
-          border: 1px solid rgba(255, 255, 255, 0.1);
+        .ad-slider-field input, .ad-slider-field textarea {
+          background: #f8fafc;
+          border: 1.5px solid #cbd5e1;
           border-radius: 8px;
           padding: 9px 12px;
-          color: #ffffff;
+          color: #0f172a;
           font-size: 13px;
           outline: none;
+          transition: all 0.15s ease;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .ad-slider-field input::placeholder, .ad-slider-field textarea::placeholder {
+          color: #94a3b8;
+        }
+        .ad-slider-field input:focus, .ad-slider-field textarea:focus {
+          background: #ffffff;
+          border-color: #c0392b;
+          box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.12);
         }
 
-        .modal-grid-2 {
+        .ad-slider-upload-box {
+          background: #f8fafc;
+          padding: 12px;
+          border-radius: 10px;
+          border: 1.5px dashed #cbd5e1;
+        }
+
+        .ad-slider-upload-trigger {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 11px;
+          border-radius: 8px;
+          background: #ffffff;
+          border: 1.5px dashed #c0392b;
+          color: #c0392b;
+          font-weight: 700;
+          font-size: 12.5px;
+          text-align: center;
+          transition: all 0.15s ease;
+        }
+        .ad-slider-upload-trigger:hover {
+          background: #fef2f2;
+        }
+
+        .ad-slider-grid-2 {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 10px;
         }
 
-        .theme-options-grid {
+        .ad-slider-themes-grid {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
           gap: 8px;
+          margin-top: 2px;
         }
 
-        .theme-chip {
+        .ad-slider-theme-chip {
           border: 2px solid transparent;
           color: #ffffff;
-          font-size: 11px;
+          font-size: 11.5px;
           font-weight: 700;
           padding: 8px 6px;
           border-radius: 8px;
           cursor: pointer;
-          transition: all 0.2s;
+          transition: all 0.15s ease;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
         }
-        .theme-chip-active {
+        .ad-slider-theme-chip.theme-chip-active {
           border-color: #ffffff;
-          box-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+          box-shadow: 0 0 0 2.5px #c0392b, 0 4px 12px rgba(192, 57, 43, 0.28);
           transform: scale(1.03);
         }
 
-        .modal-actions {
+        .ad-slider-modal-actions {
           display: flex;
           justify-content: flex-end;
           gap: 10px;
-          margin-top: 10px;
+          margin-top: 8px;
+          padding-top: 12px;
+          border-top: 1px solid #e2e8f0;
+          flex-wrap: wrap;
         }
 
-        .btn-cancel {
-          background: rgba(255, 255, 255, 0.08);
-          border: none;
-          color: #cbd5e1;
+        .ad-slider-btn-cancel {
+          background: #f8fafc;
+          border: 1.5px solid #cbd5e1;
+          color: #475569;
           padding: 9px 16px;
           border-radius: 8px;
           font-size: 13px;
-          font-weight: 600;
+          font-weight: 700;
           cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .ad-slider-btn-cancel:hover {
+          background: #f1f5f9;
+          color: #0f172a;
         }
 
-        .btn-submit-ad {
-          background: linear-gradient(135deg, #c0392b 0%, #d9381e 100%);
+        .ad-slider-btn-submit {
+          background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
           color: #ffffff;
           border: none;
           padding: 9px 18px;
@@ -1064,6 +1156,12 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
           font-size: 13px;
           font-weight: 700;
           cursor: pointer;
+          box-shadow: 0 4px 12px rgba(192, 57, 43, 0.25);
+          transition: all 0.15s ease;
+        }
+        .ad-slider-btn-submit:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35);
         }
 
         @media (max-width: 640px) {
@@ -1076,8 +1174,11 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
           .banner-tagline {
             font-size: 14px;
           }
-          .modal-grid-2 {
+          .ad-slider-grid-2 {
             grid-template-columns: 1fr;
+          }
+          .ad-slider-modal-card {
+            padding: 16px;
           }
           .slider-arrow {
             display: none;

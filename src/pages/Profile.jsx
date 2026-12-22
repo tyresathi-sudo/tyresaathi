@@ -25,7 +25,7 @@ import { storage, db } from "../firebase";
 import { collection, onSnapshot } from "firebase/firestore";
 import { useTheme } from "../context/ThemeContext.jsx";
 import { useAuth, ROLES } from "../context/AuthContext.jsx";
-import { compressImage } from "../utils/imageOptimizer";
+import { compressImageWithinLimit } from "../utils/imageOptimizer";
 import { SHOP_PRIMARY_CATEGORIES, ALL_AVAILABLE_SERVICES, getCategoryByCode } from "../config/tyreCatalog";
 import { getLiveUserLocation, INDIAN_CITIES_COORDS } from "../utils/geoService";
 
@@ -43,6 +43,8 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [imgLoadError, setImgLoadError] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [liveShopStats, setLiveShopStats] = useState({ rating: 0, reviewsCount: 0 });
 
@@ -140,6 +142,64 @@ export default function Profile() {
       });
     }
   }, [profile, user]);
+
+  // Handle Profile Photo / Shop Logo Upload from Gallery or Camera
+  const handlePhotoUpload = async (file) => {
+    if (!file) return;
+    setPhotoError("");
+    setImgLoadError(false);
+
+    if (file.type && !file.type.startsWith("image/")) {
+      setPhotoError("Kripya keval image file (JPG, PNG, WebP) hi chunein.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const { blob, dataUrl } = await compressImageWithinLimit(file, {
+        targetMaxBytes: 250 * 1024,
+        maxWidth: 600,
+        maxHeight: 600,
+        initialQuality: 0.85,
+      });
+
+      if (!dataUrl) {
+        throw new Error("Photo read nahi ho payi");
+      }
+
+      // Immediate preview & persistent profile update
+      setFormData((prev) => ({ ...prev, photoURL: dataUrl }));
+      if (user) {
+        await updateUserProfile({ photoURL: dataUrl });
+      }
+
+      // Background remote storage upload (keeps optimized dataUrl if Storage fails/times out)
+      if (user?.uid && blob) {
+        try {
+          const storageRef = ref(storage, `avatars/${user.uid}/${Date.now()}.jpg`);
+          const uploadTask = (async () => {
+            await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
+            return await getDownloadURL(storageRef);
+          })();
+          const timeoutTask = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Storage timeout")), 8000)
+          );
+          const downloadURL = await Promise.race([uploadTask, timeoutTask]);
+          if (downloadURL) {
+            setFormData((prev) => ({ ...prev, photoURL: downloadURL }));
+            await updateUserProfile({ photoURL: downloadURL });
+          }
+        } catch (uploadErr) {
+          console.warn("Avatar remote storage skipped/timed out, using optimized local photo:", uploadErr);
+        }
+      }
+    } catch (err) {
+      console.error("Avatar upload error:", err);
+      setPhotoError("Photo load nahi ho payi. Kripya dusri photo try karein.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   // Handle City Name Change with Auto Geolocation Resolution
   const handleCityChange = (cityName) => {
@@ -272,6 +332,10 @@ export default function Profile() {
   const shopServicesList = profile?.services || profile?.servicesOffered || activeCategory.services;
   const initialLetter = formData.name ? formData.name[0].toUpperCase() : (profile?.name ? profile.name[0].toUpperCase() : "U");
 
+  useEffect(() => {
+    setImgLoadError(false);
+  }, [avatarDisplay]);
+
   return (
     <div className="profile-page-wrap">
       <div className="profile-header-bar">
@@ -298,8 +362,13 @@ export default function Profile() {
         {/* Profile Avatar / Photo with Upload Icon */}
         <div className="avatar-section-wrapper">
           <div className="profile-avatar-container">
-            {avatarDisplay ? (
-              <img src={avatarDisplay} alt="Profile" className="profile-avatar-img" />
+            {avatarDisplay && !imgLoadError ? (
+              <img
+                src={avatarDisplay}
+                alt="Profile"
+                className="profile-avatar-img"
+                onError={() => setImgLoadError(true)}
+              />
             ) : (
               <div className="profile-avatar-initial">{initialLetter}</div>
             )}
@@ -309,20 +378,33 @@ export default function Profile() {
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => handlePhotoUpload(e.target.files[0])}
+                onChange={(e) => {
+                  const selectedFile = e.target.files?.[0];
+                  e.target.value = "";
+                  if (selectedFile) handlePhotoUpload(selectedFile);
+                }}
                 style={{ display: "none" }}
               />
               <Camera size={18} color="white" />
             </label>
           </div>
 
-          {uploadingPhoto && <span className="upload-photo-text">Uploading photo...</span>}
+          {uploadingPhoto && <span className="upload-photo-text">Photo load ho rahi hai...</span>}
+          {photoError && (
+            <span style={{ fontSize: "12.5px", color: "#dc2626", fontWeight: 700 }}>
+              {photoError}
+            </span>
+          )}
           {!isEditing && (
             <label className="btn-change-photo-text">
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => handlePhotoUpload(e.target.files[0])}
+                onChange={(e) => {
+                  const selectedFile = e.target.files?.[0];
+                  e.target.value = "";
+                  if (selectedFile) handlePhotoUpload(selectedFile);
+                }}
                 style={{ display: "none" }}
               />
               📸 Change Photo / Logo

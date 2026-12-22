@@ -117,7 +117,14 @@ export default function App() {
             <Route path="/billing" element={<Billing />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/support" element={<SupportTickets />} />
-            <Route path="/admin" element={<AdminPanel />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowRoles={["admin"]}>
+                  <AdminPanel />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/store-location" element={<StoreLocation />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/shop/products" element={<ManageProducts />} />

@@ -860,7 +860,14 @@ export default function AdminPanel() {
   // Upload Ad Photo / Poster Image
   const handleAdImageUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (file.type && !allowedTypes.includes(file.type)) {
+      alert("Kripya keval JPG, PNG ya WebP photo hi upload karein.");
+      return;
+    }
 
     if (file.size > 5 * 1024 * 1024) {
       alert("Kripya 5MB se chhota photo chunein!");
@@ -1644,6 +1651,7 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
 
   // Load Real Data from Firestore (callable anytime for Live Sync)
   const loadAdminData = async () => {
+    if (!isAdmin) return;
     setIsSyncing(true);
     try {
       const adsSnap = await getDocs(collection(db, "shop_ads"));
@@ -1879,8 +1887,10 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
   };
 
   useEffect(() => {
-    loadAdminData();
-  }, []);
+    if (isAdmin) {
+      loadAdminData();
+    }
+  }, [isAdmin]);
 
   // Delete User / Shop (Archive to deleted_accounts audit history first)
   const handleDeleteUser = async (uid) => {
@@ -8650,7 +8660,7 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
                         <input
                           type="file"
                           id="admin-ad-image-file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           style={{ display: "none" }}
                           onChange={handleAdImageUpload}
                           disabled={uploadingAdImage}
@@ -15101,7 +15111,8 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 16px;
+          padding: 20px 16px;
+          overflow-y: auto;
           animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -15114,7 +15125,8 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
           background: #ffffff;
           width: 100%;
           max-width: 680px;
-          max-height: 90vh;
+          max-height: min(90vh, 90dvh);
+          margin: auto;
           border-radius: 18px;
           box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35);
           display: flex;
@@ -15317,17 +15329,22 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
         }
 
         .detail-label {
+          display: block;
           font-size: 0.72rem;
           font-weight: 700;
           color: #64748b;
           text-transform: uppercase;
           letter-spacing: 0.4px;
+          margin-bottom: 3px;
         }
 
         .detail-value {
+          display: block;
           font-size: 0.92rem;
           color: #0f172a;
           font-weight: 700;
+          line-height: 1.35;
+          word-break: break-word;
         }
 
         .detail-value-text {
@@ -15387,8 +15404,14 @@ Namaste ${staff.name}, aapko TyreSaathi Admin Portal ka role-based access diya g
 
         .detail-meta-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-          gap: 10px;
+          grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+          gap: 12px;
+        }
+        .detail-meta-grid > div {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
         }
 
         .detail-map-link {

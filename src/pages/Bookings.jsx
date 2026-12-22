@@ -323,24 +323,7 @@ export default function Bookings() {
         customerName: bookingData.customerName,
       });
 
-      // Save customer profile to users collection
-      try {
-        if (cleanCustPhone) {
-          const custEntry = {
-            uid: resolvedCustId,
-            name: newBooking.customerName.trim(),
-            phone: cleanCustPhone,
-            email: user?.email || profile?.email || `${cleanCustPhone}@tyresaathi.in`,
-            role: "customer",
-            city: newBooking.shopCity || profile?.city || "Raipur",
-            vehicleType: newBooking.vehicleType,
-            vehicleNumber: newBooking.vehicleNumber.trim(),
-            lastActive: new Date().toISOString().split("T")[0],
-            source: "Service Booking",
-          };
-          setDoc(doc(db, "users", resolvedCustId), custEntry, { merge: true }).catch(() => {});
-        }
-      } catch (custErr) {}
+      // Booking is saved in `bookings` collection; avoid overwriting `users/{uid}` profile/role from booking form
 
       try {
         const storageKey = getBookingStorageKey();

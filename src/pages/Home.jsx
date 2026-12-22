@@ -16,7 +16,8 @@ import {
   Sparkles,
   Megaphone,
   CheckCircle2,
-  Eye
+  Eye,
+  X
 } from "lucide-react";
 import { 
   MEGA_MENU_BRANDS, 
@@ -158,13 +159,44 @@ export default function Home() {
     }).slice(0, 4);
   }, [searchSize]);
 
+  const VEHICLE_PRESETS = {
+    Car: {
+      categoryId: "passenger_car",
+      placeholder: "e.g. 185/65 R15, Swift, MRF, Raipur...",
+      quickSizes: ["185/65 R15", "165/80 R14", "205/55 R16"],
+    },
+    Bike: {
+      categoryId: "two_wheeler",
+      placeholder: "e.g. 90/90-12, Activa, Pulsar, CEAT...",
+      quickSizes: ["90/90-12", "100/90-17", "80/100-18"],
+    },
+    Commercial: {
+      categoryId: "commercial",
+      placeholder: "e.g. 10.00-20, Truck, Bharat Tyre, Apollo...",
+      quickSizes: ["10.00-20", "295/80 R22.5", "7.50-16"],
+    },
+  };
+
+  const activeVehiclePreset = VEHICLE_PRESETS[selectedVehicleType] || VEHICLE_PRESETS.Car;
+
   const handleHeroSearch = (e) => {
     e.preventDefault();
     setShowSuggestions(false);
-    let url = "/search?";
-    if (searchSize.trim()) url += `q=${encodeURIComponent(searchSize.trim())}&`;
-    if (searchBrand !== "all") url += `brand=${encodeURIComponent(searchBrand)}&`;
-    navigate(url.replace(/[?&]$/, ""));
+    const params = new URLSearchParams();
+    if (searchSize.trim()) params.set("q", searchSize.trim());
+    if (activeVehiclePreset?.categoryId) params.set("category", activeVehiclePreset.categoryId);
+    if (searchBrand !== "all") params.set("brand", searchBrand);
+    const qs = params.toString();
+    navigate(qs ? `/search?${qs}` : "/search");
+  };
+
+  const handleQuickSizeClick = (sizeLabel) => {
+    setSearchSize(sizeLabel);
+    setShowSuggestions(false);
+    const params = new URLSearchParams();
+    params.set("q", sizeLabel);
+    if (activeVehiclePreset?.categoryId) params.set("category", activeVehiclePreset.categoryId);
+    navigate(`/search?${params.toString()}`);
   };
 
   const activeAds = useMemo(() => {
@@ -183,111 +215,147 @@ export default function Home() {
       {/* 🌟 1. Hero Section with Tyre Finder */}
       <section className="hero-banner-section">
         <div className="hero-content">
-          {/* Quick Dashboard Widget for Logged-in Shop Owner */}
-          {isVendor && (
-            <div className="quick-dash-widget-box">
-              <span className="quick-dash-title-tooltip">Quick Dashboard Widget</span>
-              <div className="quick-dash-content-pill">
+          {/* Top Status & Network Badges Row */}
+          <div className="hero-top-row">
+            <span className="hero-badge">⚡ India's #1 Tyre & Auto Service Network</span>
+            {isVendor && (
+              <Link to="/bookings" className="quick-dash-content-pill" title="Open Live Bookings & Shop Dashboard">
                 <span className="live-pulse-green" />
-                <span>Today: <strong>3 Bookings</strong> | <strong>₹4500</strong></span>
-              </div>
-            </div>
-          )}
+                <span>Partner Hub · <strong>Bookings & Billing</strong></span>
+                <ArrowRight size={13} />
+              </Link>
+            )}
+          </div>
 
-          <span className="hero-badge">⚡ India's #1 Tyre & Auto Service Network</span>
           <h1 className="hero-heading">
             Find the Perfect Tyre for Your <span className="highlight-text">Car & Bike</span>
           </h1>
           <p className="hero-description">
-            Compare prices, verify warranty, and book instant fitment at verified local shops.
+            Compare prices, verify genuine warranty, and book instant fitment at verified local shops near you.
           </p>
 
           {/* Quick Search Widget */}
           <form className="hero-search-card" onSubmit={handleHeroSearch}>
-            <div className="search-field-unit" style={{ position: "relative" }}>
-              <label>TYRE SIZE, VEHICLE OR SHOP NAME</label>
-              <input
-                type="text"
-                placeholder="e.g. Bharat Tyre, 10.00-20, Apollo, Raipur..."
-                value={searchSize}
-                onChange={(e) => {
-                  setSearchSize(e.target.value);
-                  setShowSuggestions(true);
-                }}
-                onFocus={() => setShowSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 250)}
-              />
-
-              {/* 🏪 Live Suggestions Panel when typing Shop Name / Tyre Size */}
-              {showSuggestions && suggestedShops.length > 0 && (
-                <div className="search-auto-suggestions-panel">
-                  <div className="sugg-header">🏪 Matching Verified Partner Shops:</div>
-                  {suggestedShops.map((shop) => (
-                    <div 
-                      key={shop.id || shop.uid} 
-                      className="sugg-item"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setShowSuggestions(false);
-                        navigate(`/store-location?shopId=${shop.id || shop.uid}&shopName=${encodeURIComponent(shop.name || shop.shopName)}`);
-                      }}
+            <div className="hero-search-top-row">
+              <div className="search-field-unit hero-input-grow" style={{ position: "relative" }}>
+                <label htmlFor="hero-tyre-search">TYRE SIZE, VEHICLE OR SHOP NAME</label>
+                <div className="hero-input-box">
+                  <Search size={18} className="hero-input-icon" />
+                  <input
+                    id="hero-tyre-search"
+                    type="text"
+                    placeholder={activeVehiclePreset.placeholder}
+                    value={searchSize}
+                    onChange={(e) => {
+                      setSearchSize(e.target.value);
+                      setShowSuggestions(true);
+                    }}
+                    onFocus={() => setShowSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowSuggestions(false), 250)}
+                  />
+                  {searchSize && (
+                    <button
+                      type="button"
+                      className="hero-input-clear"
+                      onClick={() => setSearchSize("")}
+                      aria-label="Clear search"
                     >
-                      <div className="sugg-left">
-                        <span className="sugg-icon">🏪</span>
-                        <div>
-                          <div className="sugg-title">{shop.name || shop.shopName}</div>
-                          <div className="sugg-sub">📍 {shop.city} • 👤 {shop.ownerName || ""}</div>
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+
+                {/* 🏪 Live Suggestions Panel when typing Shop Name / Tyre Size */}
+                {showSuggestions && suggestedShops.length > 0 && (
+                  <div className="search-auto-suggestions-panel">
+                    <div className="sugg-header">🏪 Matching Verified Partner Shops:</div>
+                    {suggestedShops.map((shop) => (
+                      <div 
+                        key={shop.id || shop.uid} 
+                        className="sugg-item"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setShowSuggestions(false);
+                          navigate(`/store-location?shopId=${shop.id || shop.uid}&shopName=${encodeURIComponent(shop.name || shop.shopName)}`);
+                        }}
+                      >
+                        <div className="sugg-left">
+                          <span className="sugg-icon">🏪</span>
+                          <div>
+                            <div className="sugg-title">{shop.name || shop.shopName}</div>
+                            <div className="sugg-sub">📍 {shop.city} • 👤 {shop.ownerName || ""}</div>
+                          </div>
                         </div>
+                        <span className="sugg-action">Open Store ➔</span>
                       </div>
-                      <span className="sugg-action">Open Store ➔</span>
-                    </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button type="submit" className="hero-search-btn">
+                <Search size={17} />
+                <span>Search Tyres</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+
+            <div className="hero-search-bottom-row">
+              <div className="hero-vehicle-group">
+                <span className="hero-sub-label">VEHICLE TYPE</span>
+                <div className="vehicle-pills-selector" role="group" aria-label="Vehicle Type">
+                  <button
+                    type="button"
+                    className={`veh-type-pill ${selectedVehicleType === "Car" ? "veh-type-pill-active" : ""}`}
+                    onClick={() => setSelectedVehicleType("Car")}
+                  >
+                    🚗 Car
+                  </button>
+                  <button
+                    type="button"
+                    className={`veh-type-pill ${selectedVehicleType === "Bike" ? "veh-type-pill-active" : ""}`}
+                    onClick={() => setSelectedVehicleType("Bike")}
+                  >
+                    🏍️ Bike
+                  </button>
+                  <button
+                    type="button"
+                    className={`veh-type-pill ${selectedVehicleType === "Commercial" ? "veh-type-pill-active" : ""}`}
+                    onClick={() => setSelectedVehicleType("Commercial")}
+                  >
+                    🚚 Commercial
+                  </button>
+                </div>
+              </div>
+
+              <div className="hero-popular-sizes">
+                <span className="hero-sub-label">POPULAR SIZES</span>
+                <div className="popular-size-chips">
+                  {activeVehiclePreset.quickSizes.map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      className="size-quick-chip"
+                      onClick={() => handleQuickSizeClick(sz)}
+                    >
+                      {sz}
+                    </button>
                   ))}
                 </div>
-              )}
-            </div>
-
-            <div className="search-field-unit">
-              <label>BRAND / VEHICLE TYPE</label>
-              <div className="vehicle-pills-selector">
-                <button
-                  type="button"
-                  className={`veh-type-pill ${selectedVehicleType === "Car" ? "veh-type-pill-active" : ""}`}
-                  onClick={() => setSelectedVehicleType("Car")}
-                >
-                  🚗 Car
-                </button>
-                <button
-                  type="button"
-                  className={`veh-type-pill ${selectedVehicleType === "Bike" ? "veh-type-pill-active" : ""}`}
-                  onClick={() => setSelectedVehicleType("Bike")}
-                >
-                  🏍️ Bike
-                </button>
-                <button
-                  type="button"
-                  className={`veh-type-pill ${selectedVehicleType === "Commercial" ? "veh-type-pill-active" : ""}`}
-                  onClick={() => setSelectedVehicleType("Commercial")}
-                >
-                  🚚 Commercial
-                </button>
               </div>
             </div>
-
-            <button type="submit" className="hero-search-btn">
-              <Search size={18} /> Search Tyres
-            </button>
           </form>
 
           {/* Value props */}
           <div className="hero-features-strip">
             <div className="feature-item">
-              <ShieldCheck size={18} color="#27ae60" /> 100% Genuine Warranty
+              <ShieldCheck size={16} color="#22c55e" /> 100% Genuine Warranty
             </div>
             <div className="feature-item">
-              <MapPin size={18} color="#c0392b" /> Verified Partner Stores
+              <MapPin size={16} color="#f87171" /> Verified Partner Stores
             </div>
             <div className="feature-item">
-              <Truck size={18} color="#ffc145" /> Doorstep Mobile Van
+              <Truck size={16} color="#fbbf24" /> Doorstep Mobile Van
             </div>
           </div>
         </div>
@@ -521,20 +589,20 @@ export default function Home() {
         /* 🌟 Full-Width Automotive Dashboard Hero Banner */
         .hero-banner-section {
           width: 100%;
-          background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #090d16 100%);
-          background-image: 
-            radial-gradient(circle at 90% 12%, rgba(192, 57, 43, 0.22) 0%, transparent 50%),
-            radial-gradient(circle at 10% 88%, rgba(255, 107, 53, 0.12) 0%, transparent 40%),
-            linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #090d16 100%);
+          background: linear-gradient(135deg, #0b1120 0%, #172033 55%, #090d16 100%);
+          background-image:
+            radial-gradient(circle at 88% 14%, rgba(220, 38, 38, 0.24) 0%, transparent 48%),
+            radial-gradient(circle at 12% 86%, rgba(249, 115, 22, 0.14) 0%, transparent 42%),
+            linear-gradient(135deg, #0b1120 0%, #172033 55%, #090d16 100%);
           color: white;
-          border-radius: 18px;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          padding: clamp(22px, 3.2vw, 42px) clamp(16px, 2.5vw, 36px);
+          border-radius: 20px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          padding: clamp(20px, 3vw, 36px) clamp(16px, 2.6vw, 34px);
           margin-top: 0;
           margin-bottom: 26px;
-          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+          box-shadow: 0 18px 44px rgba(2, 6, 23, 0.24);
           position: relative;
-          overflow: hidden;
+          overflow: visible;
         }
 
         .hero-content {
@@ -544,36 +612,35 @@ export default function Home() {
           z-index: 2;
         }
 
-        /* Quick Dashboard Widget for Logged-in Shop Owner */
-        .quick-dash-widget-box {
-          display: inline-flex;
-          flex-direction: column;
-          align-items: center;
-          margin-bottom: 12px;
-          position: relative;
-        }
-        .quick-dash-title-tooltip {
-          background: rgba(255, 255, 255, 0.95);
-          color: #0f172a;
-          font-size: 10px;
-          font-weight: 800;
-          padding: 2px 8px;
-          border-radius: 4px;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-          margin-bottom: 3px;
-        }
-        .quick-dash-content-pill {
-          background: rgba(15, 23, 42, 0.85);
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          backdrop-filter: blur(8px);
-          color: #f8fafc;
-          font-size: 11.5px;
-          padding: 4px 12px;
-          border-radius: 20px;
+        .hero-top-row {
           display: flex;
           align-items: center;
-          gap: 6px;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+
+        .quick-dash-content-pill {
+          background: rgba(15, 23, 42, 0.72);
+          border: 1px solid rgba(34, 197, 94, 0.35);
+          backdrop-filter: blur(8px);
+          color: #f1f5f9;
+          font-size: 12px;
+          font-weight: 600;
+          padding: 6px 13px;
+          border-radius: 999px;
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          text-decoration: none;
           box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+          transition: all 0.18s ease;
+        }
+        .quick-dash-content-pill:hover {
+          background: rgba(34, 197, 94, 0.16);
+          border-color: rgba(34, 197, 94, 0.65);
+          transform: translateY(-1px);
         }
         .live-pulse-green {
           width: 7px;
@@ -585,92 +652,187 @@ export default function Home() {
         }
 
         .hero-badge {
-          display: inline-block;
-          background: rgba(255, 107, 53, 0.15);
-          border: 1px solid #ff6b35;
-          color: #ff6b35;
-          font-size: 0.82rem;
-          font-weight: 800;
-          padding: 4px 12px;
-          border-radius: 20px;
-          margin-bottom: 12px;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          background: rgba(255, 107, 53, 0.14);
+          border: 1px solid rgba(255, 107, 53, 0.55);
+          color: #ff8a5b;
+          font-size: 12.5px;
+          font-weight: 700;
+          padding: 5px 13px;
+          border-radius: 999px;
+          letter-spacing: 0.2px;
         }
         .hero-heading {
           font-family: 'Barlow Condensed', sans-serif;
-          font-size: clamp(22px, 3.5vw, 34px);
+          font-size: clamp(25px, 3.6vw, 38px);
           font-weight: 800;
-          line-height: 1.18;
-          margin: 0 0 10px;
-          letter-spacing: 0.5px;
+          line-height: 1.12;
+          margin: 0 0 8px;
+          letter-spacing: 0.3px;
         }
         .highlight-text {
-          color: #ffc145;
+          background: linear-gradient(90deg, #ffc145 0%, #ff8a3d 100%);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
         }
         .hero-description {
-          font-size: clamp(13px, 1.2vw, 15.5px);
+          font-size: clamp(13.5px, 1.15vw, 15.5px);
           color: #cbd5e1;
           font-weight: 400;
           line-height: 1.5;
-          margin: 0 0 20px;
-          max-width: 900px;
+          margin: 0 0 18px;
+          max-width: 720px;
         }
         .hero-search-card {
-          background: rgba(15, 23, 42, 0.82);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          border-radius: 14px;
-          padding: 18px 22px;
-          display: flex;
-          gap: 16px;
-          align-items: flex-end;
-          color: #f8fafc;
-          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
-          margin-bottom: 22px;
-          width: 100%;
-        }
-        @media (max-width: 900px) {
-          .hero-search-card {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 14px;
-            padding: 16px 14px;
-          }
-        }
-        .search-field-unit {
-          flex: 1;
+          background: rgba(15, 23, 42, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-radius: 16px;
+          padding: 18px 20px;
           display: flex;
           flex-direction: column;
-          gap: 7px;
+          gap: 14px;
+          color: #f8fafc;
+          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+          margin-bottom: 18px;
+          width: 100%;
+          box-sizing: border-box;
         }
-        .search-field-unit label {
-          font-size: 13.5px;
-          font-weight: 700;
-          color: #d1d5db;
+        .hero-search-top-row {
+          display: flex;
+          gap: 12px;
+          align-items: flex-end;
+          width: 100%;
+        }
+        @media (max-width: 760px) {
+          .hero-search-card {
+            padding: 15px 14px;
+            gap: 12px;
+          }
+          .hero-search-top-row {
+            flex-direction: column;
+            align-items: stretch;
+          }
+        }
+        .hero-input-grow {
+          flex: 1;
+          min-width: 0;
+        }
+        .search-field-unit {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .search-field-unit label,
+        .hero-sub-label {
+          font-size: 11.5px;
+          font-weight: 800;
+          color: #94a3b8;
           text-transform: uppercase;
-          letter-spacing: 0.6px;
+          letter-spacing: 0.7px;
         }
-        .search-field-unit input,
-        .search-field-unit select {
-          padding: 12px 16px;
-          border-radius: 9px;
-          border: 1.5px solid #cbd5e1;
-          font-size: 15.5px;
+        .hero-input-box {
+          position: relative;
+          display: flex;
+          align-items: center;
+          width: 100%;
+        }
+        .hero-input-icon {
+          position: absolute;
+          left: 14px;
+          color: #64748b;
+          pointer-events: none;
+        }
+        .hero-input-box input {
+          width: 100%;
+          padding: 13px 40px 13px 42px;
+          border-radius: 11px;
+          border: 1.5px solid #e2e8f0;
+          font-size: 15px;
           outline: none;
           color: #0f172a;
-          background: #ffffff;
+          background: #f8fafc;
           font-weight: 500;
           box-sizing: border-box;
-          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+          min-height: 48px;
         }
-        .search-field-unit input:focus,
-        .search-field-unit select:focus {
-          border-color: #c0392b;
-          box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.25);
+        .hero-input-box input:focus {
+          background: #ffffff;
+          border-color: #ef4444;
+          box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.24);
         }
-        .search-field-unit input::placeholder {
-          color: #94a3b8;
-          font-size: 14.5px;
+        .hero-input-box input::placeholder {
+          color: #64748b;
+          font-size: 14px;
+        }
+        .hero-input-clear {
+          position: absolute;
+          right: 10px;
+          background: #e2e8f0;
+          color: #475569;
+          border: none;
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+        .hero-input-clear:hover {
+          background: #cbd5e1;
+          color: #0f172a;
+        }
+        .hero-search-bottom-row {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 14px;
+          padding-top: 4px;
+        }
+        .hero-vehicle-group {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          flex: 1 1 320px;
+        }
+        .hero-popular-sizes {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          flex: 1 1 240px;
+        }
+        .popular-size-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+          align-items: center;
+          min-height: 40px;
+        }
+        .size-quick-chip {
+          background: rgba(255, 255, 255, 0.07);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          color: #e2e8f0;
+          font-size: 12.5px;
+          font-weight: 600;
+          padding: 7px 12px;
+          border-radius: 999px;
+          cursor: pointer;
+          transition: all 0.16s ease;
+          white-space: nowrap;
+        }
+        .size-quick-chip:hover {
+          background: rgba(255, 193, 69, 0.16);
+          border-color: rgba(255, 193, 69, 0.65);
+          color: #fde68a;
+          transform: translateY(-1px);
         }
 
         /* 🏪 Auto-Suggestions Dropdown Panel */
@@ -742,84 +904,95 @@ export default function Home() {
         }
         .vehicle-pills-selector {
           display: flex;
-          gap: 8px;
+          gap: 6px;
           flex-wrap: nowrap;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 4px;
+          border-radius: 11px;
         }
         .veh-type-pill {
           flex: 1;
-          background: rgba(255, 255, 255, 0.12);
-          border: 1.5px solid rgba(255, 255, 255, 0.22);
-          border-radius: 9px;
-          padding: 11px 12px;
-          font-size: 15px;
+          background: transparent;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 14px;
           font-weight: 700;
-          color: #f8fafc;
+          color: #cbd5e1;
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 6px;
-          transition: all 0.15s ease;
+          transition: all 0.16s ease;
           white-space: nowrap;
-          min-height: 48px;
+          min-height: 38px;
         }
         @media (max-width: 480px) {
           .veh-type-pill {
-            font-size: 14px;
-            padding: 10px 6px;
+            font-size: 13px;
+            padding: 8px 6px;
             gap: 4px;
           }
         }
         .veh-type-pill:hover {
-          border-color: #ff6b35;
-          background: rgba(255, 255, 255, 0.2);
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.08);
         }
         .veh-type-pill-active {
-          background: #c0392b !important;
-          border-color: #e74c3c !important;
-          color: #ffffff !important;
-          box-shadow: 0 4px 14px rgba(192, 57, 43, 0.45);
+          background: rgba(255, 193, 69, 0.18) !important;
+          border-color: rgba(255, 193, 69, 0.7) !important;
+          color: #fde68a !important;
+          box-shadow: 0 2px 10px rgba(255, 193, 69, 0.16);
         }
         .hero-search-btn {
-          background: #c0392b;
+          background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
           color: white;
-          border: none;
-          padding: 12px 26px;
-          border-radius: 9px;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          padding: 13px 24px;
+          border-radius: 11px;
           font-weight: 800;
-          font-size: 15.5px;
+          font-size: 15px;
           cursor: pointer;
-          display: flex;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 8px;
           white-space: nowrap;
           transition: all 0.2s ease;
           min-height: 48px;
+          box-shadow: 0 6px 18px rgba(220, 38, 38, 0.36);
         }
         .hero-search-btn:hover {
-          background: #a93226;
+          background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
           transform: translateY(-1px);
-          box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35);
+          box-shadow: 0 10px 24px rgba(220, 38, 38, 0.45);
         }
         .hero-features-strip {
           display: flex;
-          gap: 22px;
+          gap: 10px;
           flex-wrap: wrap;
-          font-size: 14px;
+          font-size: 13px;
           color: #e2e8f0;
-          font-weight: 500;
+          font-weight: 600;
+          padding-top: 14px;
+          border-top: 1px solid rgba(255, 255, 255, 0.09);
         }
         @media (max-width: 640px) {
           .hero-features-strip {
-            gap: 12px;
-            font-size: 13.5px;
+            gap: 8px;
+            font-size: 12.5px;
           }
         }
         .feature-item {
-          display: flex;
+          display: inline-flex;
           align-items: center;
           gap: 7px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 6px 12px;
+          border-radius: 999px;
         }
 
         /* Home Sections */

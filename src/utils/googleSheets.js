@@ -125,7 +125,7 @@ export function setGoogleSheetUrl(url) {
  */
 export async function logUserActivityToSheet({ email, name, phone, role, action = "login" }) {
   const url = getGoogleSheetUrl();
-  if (!url || !url.startsWith("http")) {
+  if (!url || !url.startsWith("https://")) {
     console.info("Google Sheet URL not configured yet. Skipping sheet log.");
     return false;
   }
@@ -163,7 +163,7 @@ export async function logUserActivityToSheet({ email, name, phone, role, action 
  */
 export async function logBookingToSheet(bookingData) {
   const url = getGoogleSheetUrl();
-  if (!url || !url.startsWith("http")) {
+  if (!url || !url.startsWith("https://")) {
     console.info("Google Sheet URL not configured yet. Skipping booking sheet log.");
     return false;
   }

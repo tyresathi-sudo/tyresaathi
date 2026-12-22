@@ -81,13 +81,36 @@ export default function AppUpdateChecker() {
     return 0;
   }
 
+  const isTrustedUpdateUrl = (rawUrl) => {
+    if (!rawUrl || typeof rawUrl !== "string") return false;
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (parsed.protocol !== "https:") return false;
+      const allowedHosts = [
+        "github.com",
+        "objects.githubusercontent.com",
+        "tyresathi-93306.web.app",
+        "tyresathi-93306.firebaseapp.com",
+        "play.google.com",
+        "indusappstore.com",
+      ];
+      return allowedHosts.some(
+        (h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`)
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const handleDownload = () => {
     triggerHaptic("success");
     setDownloadStarted(true);
-    const targetUrl = updateInfo?.downloadUrl || "https://github.com/tyresathi-sudo/tyresaathi/releases/download/v1.2.5/TyreSaathi.apk";
-    
-    // Open direct download link in browser / download manager
-    window.open(targetUrl, "_blank");
+    const defaultUrl = "https://github.com/tyresathi-sudo/tyresaathi/releases/download/v1.2.5/TyreSaathi.apk";
+    const candidate = updateInfo?.downloadUrl;
+    const targetUrl = isTrustedUpdateUrl(candidate) ? candidate.trim() : defaultUrl;
+
+    // Open verified HTTPS download link in browser / download manager
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleClose = () => {

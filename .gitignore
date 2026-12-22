@@ -36,3 +36,12 @@ Thumbs.db
 *.ntvs*
 *.njsproj
 *.sln
+
+# Keystores, signed APKs & PII data exports
+*.keystore
+*.jks
+*.apk
+*.csv
+*.xls
+*.xlsx
+data/

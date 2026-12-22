@@ -201,12 +201,20 @@ export function AuthProvider({ children }) {
       updatedAt: serverTimestamp(),
     };
 
-    if (updates.name || updates.photoURL) {
+    const authPhotoUrl =
+      updates.photoURL && !String(updates.photoURL).startsWith("data:") && String(updates.photoURL).length < 1800
+        ? updates.photoURL
+        : undefined;
+
+    if (updates.name || authPhotoUrl) {
       try {
-        await updateProfile(currentUser, {
+        const authUpdates = {
           displayName: updates.name || currentUser.displayName,
-          photoURL: updates.photoURL || currentUser.photoURL,
-        });
+        };
+        if (authPhotoUrl) {
+          authUpdates.photoURL = authPhotoUrl;
+        }
+        await updateProfile(currentUser, authUpdates);
       } catch (e) {
         console.warn("Could not update auth profile:", e);
       }

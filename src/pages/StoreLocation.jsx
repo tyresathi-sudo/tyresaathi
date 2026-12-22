@@ -710,23 +710,7 @@ export default function StoreLocation() {
       console.warn("Firestore booking sync fallback:", err);
     }
 
-    // Also persist customer profile to users collection so Admin Panel sees customer in Registered Customers!
-    try {
-      const custUid = currentUser?.uid || `phone_${cleanCustPhone}`;
-      const custData = {
-        uid: custUid,
-        name: bookingCustomerName.trim(),
-        phone: cleanCustPhone,
-        email: currentUser?.email || `${cleanCustPhone}@tyresaathi.in`,
-        role: "customer",
-        city: bookingShop?.city || userData?.city || "Raipur",
-        vehicleType: bookingVehicleType,
-        vehicleNumber: bookingVehicleNumber.trim(),
-        lastActive: new Date().toISOString().split("T")[0],
-        source: "Service Booking",
-      };
-      setDoc(doc(db, "users", custUid), custData, { merge: true }).catch(() => {});
-    } catch (custErr) {}
+    // Booking already persisted to `bookings` collection above; never overwrite `users/{uid}` from booking form
 
     try {
       const userKey = currentUser?.uid ? `tyresaathi_bookings_${currentUser.uid}` : "tyresaathi_guest_bookings";

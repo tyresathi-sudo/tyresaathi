@@ -9,12 +9,12 @@ import {
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDgvUowdRyc6CIsKKSHqJHyNQnFsWQ1h_U",
-  authDomain: "tyresathi-93306.firebaseapp.com",
-  projectId: "tyresathi-93306",
-  storageBucket: "tyresathi-93306.firebasestorage.app",
-  messagingSenderId: "71107233578",
-  appId: "1:71107233578:web:b662874092abc23bd54053",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDgvUowdRyc6CIsKKSHqJHyNQnFsWQ1h_U",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "tyresathi-93306.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "tyresathi-93306",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "tyresathi-93306.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "71107233578",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:71107233578:web:b662874092abc23bd54053",
 };
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();

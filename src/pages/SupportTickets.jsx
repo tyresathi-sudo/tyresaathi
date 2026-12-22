@@ -207,9 +207,11 @@ export default function SupportTickets() {
 
   const handleImageSelect = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      alert("Kripya photo/image file hi upload karein (PNG, JPG, WebP).");
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (file.type && !allowedTypes.includes(file.type)) {
+      alert("Kripya keval JPG, PNG ya WebP photo hi upload karein.");
       return;
     }
     if (file.size > 15 * 1024 * 1024) {
@@ -587,7 +589,7 @@ export default function SupportTickets() {
                   <label className="ticket-dropzone">
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handleImageSelect}
                       style={{ display: "none" }}
                       disabled={imageUploading}

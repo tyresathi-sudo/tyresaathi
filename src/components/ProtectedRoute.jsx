@@ -6,7 +6,7 @@ import Loading from "../pages/Loading.jsx";
 // Wrap any route that needs login: <Route element={<ProtectedRoute />}>...
 // Pass allowRoles={["admin"]} to also restrict by role (Phase 4/7 will use this).
 export default function ProtectedRoute({ children, allowRoles }) {
-  const { user, userData, role, loading } = useAuth();
+  const { user, userData, role, isAdmin, loading } = useAuth();
   const location = useLocation();
 
   if (loading && !userData) return <Loading label="TyreSaathi start ho raha hai..." />;
@@ -17,7 +17,12 @@ export default function ProtectedRoute({ children, allowRoles }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowRoles && !allowRoles.includes(role)) {
+  const hasAllowedRole =
+    !allowRoles ||
+    allowRoles.includes(role) ||
+    (allowRoles.includes("admin") && isAdmin);
+
+  if (!hasAllowedRole) {
     return (
       <div className="auth-wrap">
         <div className="auth-card" style={{ textAlign: "center" }}>

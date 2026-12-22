@@ -51,7 +51,12 @@ export function exportToCSV(data, fileName = "TyreSaathi_Export.csv", headers = 
       } else if (typeof val === "object") {
         val = JSON.stringify(val);
       }
-      return `"${String(val).replace(/"/g, '""')}"`;
+      // Prevent CSV Formula Injection in Excel/Google Sheets
+      let strVal = String(val);
+      if (/^[=+\-@\t\r]/.test(strVal)) {
+        strVal = "'" + strVal;
+      }
+      return `"${strVal.replace(/"/g, '""')}"`;
     });
     csvContent += rowValues.join(",") + "\r\n";
   });
