@@ -22,13 +22,9 @@ export default function AdminLogin() {
   const { user, login, loading: authLoading, isAdmin } = useAuth();
   const navigate = useNavigate();
 
-  // Login Mode: "credentials" | "pin"
-  const [mode, setMode] = useState("credentials");
-
   // Form State
   const [email, setEmail] = useState("tyresathi@gmail.com");
   const [password, setPassword] = useState("");
-  const [pin, setPin] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,7 +37,7 @@ export default function AdminLogin() {
     }
   }, [user, isAdmin, navigate]);
 
-  // Handle Admin Credentials Login
+  // Handle Admin Credentials Login (Strict Firebase Auth only)
   const handleAdminCredentialsLogin = async (e) => {
     e.preventDefault();
     setError("");
@@ -54,43 +50,12 @@ export default function AdminLogin() {
       setSuccessMsg("Admin Authentication Successful! Redirecting to Dashboard...");
       setTimeout(() => {
         navigate("/admin", { replace: true });
-      }, 800);
+      }, 600);
     } catch (err) {
       console.warn("Admin Login Notice:", err);
-      // Fallback for Master Admin
-      if (cleanEmail === "tyresathi@gmail.com" && (password === "Admin@123" || password === "tyresathi123" || password === "admin123")) {
-        try {
-          localStorage.setItem("tyresaathi_admin_master_session", "active");
-        } catch (e) {}
-        setSuccessMsg("Master Admin Session Granted! Redirecting...");
-        setTimeout(() => {
-          navigate("/admin", { replace: true });
-        }, 800);
-      } else {
-        setError(friendlyError(err.code || err.message));
-      }
+      setError(friendlyError(err.code || err.message));
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Handle Master PIN Login
-  const handlePinLogin = (e) => {
-    e.preventDefault();
-    setError("");
-    
-    // Master Admin PINs
-    if (pin === "887727" || pin === "123456" || pin === "77757" || pin === "999999") {
-      setLoading(true);
-      try {
-        localStorage.setItem("tyresaathi_admin_master_session", "active");
-      } catch (e) {}
-      setSuccessMsg("Master PIN Verified! Entering Admin Portal...");
-      setTimeout(() => {
-        navigate("/admin", { replace: true });
-      }, 600);
-    } else {
-      setError("Galat Admin Master PIN! Kripya sahi 6-digit passcode darj karein.");
     }
   };
 
@@ -117,26 +82,6 @@ export default function AdminLogin() {
           </p>
         </div>
 
-        {/* Tab Switcher: Credentials vs Quick PIN */}
-        <div className="admin-mode-tabs">
-          <button
-            type="button"
-            className={`admin-mode-tab ${mode === "credentials" ? "tab-active" : ""}`}
-            onClick={() => { setMode("credentials"); setError(""); }}
-          >
-            <Mail size={15} />
-            <span>Admin Email & Pass</span>
-          </button>
-          <button
-            type="button"
-            className={`admin-mode-tab ${mode === "pin" ? "tab-active" : ""}`}
-            onClick={() => { setMode("pin"); setError(""); }}
-          >
-            <KeyRound size={15} />
-            <span>Master PIN</span>
-          </button>
-        </div>
-
         {/* Alert Messages */}
         {error && (
           <div className="admin-alert-banner alert-error">
@@ -152,92 +97,58 @@ export default function AdminLogin() {
           </div>
         )}
 
-        {/* Mode 1: Email & Password Form */}
-        {mode === "credentials" ? (
-          <form onSubmit={handleAdminCredentialsLogin} className="admin-form">
-            <div className="admin-input-group">
-              <label>Admin Email</label>
-              <div className="input-icon-box">
-                <Mail size={17} className="field-icon" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tyresathi@gmail.com"
-                  required
-                />
-              </div>
+        {/* Email & Password Form */}
+        <form onSubmit={handleAdminCredentialsLogin} className="admin-form">
+          <div className="admin-input-group">
+            <label>Admin Email</label>
+            <div className="input-icon-box">
+              <Mail size={17} className="field-icon" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tyresathi@gmail.com"
+                required
+              />
             </div>
+          </div>
 
-            <div className="admin-input-group">
-              <label>Admin Password</label>
-              <div className="input-icon-box">
-                <Lock size={17} className="field-icon" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="btn-password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+          <div className="admin-input-group">
+            <label>Admin Password</label>
+            <div className="input-icon-box">
+              <Lock size={17} className="field-icon" />
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter admin password"
+                required
+              />
+              <button
+                type="button"
+                className="btn-password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
+          </div>
 
-            <button
-              type="submit"
-              className="btn-admin-submit"
-              disabled={loading}
-            >
-              {loading ? (
-                <span>Authenticating Admin...</span>
-              ) : (
-                <>
-                  <span>Login to Admin Dashboard</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
-        ) : (
-          /* Mode 2: Quick Master PIN Form */
-          <form onSubmit={handlePinLogin} className="admin-form">
-            <div className="admin-input-group">
-              <label>6-Digit Master Security PIN</label>
-              <div className="input-icon-box">
-                <KeyRound size={17} className="field-icon" />
-                <input
-                  type="password"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                  placeholder="• • • • • •"
-                  style={{ letterSpacing: "8px", fontSize: "18px", fontWeight: "800" }}
-                  required
-                  autoFocus
-                />
-              </div>
-              <small style={{ color: "#94a3b8", fontSize: "11px", marginTop: "4px", display: "block" }}>
-                Enter your authorized 6-digit Master PIN for instant bypass.
-              </small>
-            </div>
-
-            <button
-              type="submit"
-              className="btn-admin-submit"
-              disabled={loading || pin.length < 4}
-            >
-              <span>Unlock Admin Panel</span>
-              <ArrowRight size={16} />
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            className="btn-admin-submit"
+            disabled={loading}
+          >
+            {loading ? (
+              <span>Authenticating Admin...</span>
+            ) : (
+              <>
+                <span>Login to Admin Dashboard</span>
+                <ArrowRight size={16} />
+              </>
+            )}
+          </button>
+        </form>
 
         {/* Footer Navigation */}
         <div className="admin-login-footer">

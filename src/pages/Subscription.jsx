@@ -24,7 +24,7 @@ import {
 import { getActiveSubscriptionConfig, SUBSCRIPTION_FAQS } from "../config/subscriptionPlans";
 import { getAdminBankConfig, getUpiQrCodeUrl } from "../config/paymentConfig";
 import { db } from "../firebase";
-import { doc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, addDoc, collection, serverTimestamp } from "firebase/firestore";
 
 export default function Subscription() {
   const { user, profile, updateUserProfile } = useAuth();
@@ -79,60 +79,45 @@ export default function Subscription() {
 
   const handleProcessPayment = async () => {
     if (!selectedPlan) return;
+    if (!user?.uid) {
+      alert("Plan upgrade request bhejne ke liye kripya pehle login karein.");
+      window.location.href = "/login";
+      return;
+    }
+
     setProcessing(true);
 
     try {
       const actualAmount = launchFreeMode ? 0 : (billingCycle === "monthly" ? selectedPlan.priceMonthly : selectedPlan.priceYearly);
       const planAmount = actualAmount;
-      const expiryDate = new Date();
-      if (billingCycle === "monthly") expiryDate.setMonth(expiryDate.getMonth() + 1);
-      else expiryDate.setFullYear(expiryDate.getFullYear() + 1);
 
-      const subscriptionData = {
-        subscriptionPlan: selectedPlan.id,
-        subscriptionName: selectedPlan.name,
-        subscriptionBilling: billingCycle,
-        subscriptionAmount: planAmount,
-        subscriptionStatus: "active",
-        subscriptionExpiresAt: expiryDate.toISOString().split("T")[0],
-        isLaunchOffer: launchFreeMode,
-        updatedAt: serverTimestamp(),
-      };
-
-      // 1. Update in Firestore if logged in
-      if (user?.uid) {
-        await updateDoc(doc(db, "users", user.uid), subscriptionData);
-      }
-
-      // 2. Update context & local storage
-      if (updateUserProfile) {
-        updateUserProfile(subscriptionData);
-      }
-
-      // 3. Save subscription record to transactions
-      const existingSubs = JSON.parse(localStorage.getItem("tyresaathi_subscriptions") || "[]");
-      existingSubs.unshift({
-        id: "sub-" + Date.now(),
-        userId: user?.uid || "guest",
+      const requestPayload = {
+        userId: user.uid,
+        userEmail: user.email || profile?.email || "",
         shopName: profile?.shopName || "TyreSaathi Partner",
         planId: selectedPlan.id,
         planName: selectedPlan.name,
-        amount: planAmount,
         billingCycle,
-        date: new Date().toISOString().split("T")[0],
+        amount: planAmount,
+        paymentMethod,
         isLaunchOffer: launchFreeMode,
-        status: "active"
-      });
-      localStorage.setItem("tyresaathi_subscriptions", JSON.stringify(existingSubs));
+        status: "pending_verification",
+        createdAt: new Date().toISOString(),
+        timestamp: serverTimestamp(),
+      };
+
+      // Submit upgrade request for server/Admin verification instead of self-activating in users/{uid}
+      await addDoc(collection(db, "subscription_requests"), requestPayload);
 
       setProcessing(false);
       setPaymentModalOpen(false);
-      alert(`🎉 Congratulations! Your "${selectedPlan.name}" plan has been successfully activated!`);
+      alert(
+        `✅ Aapki "${selectedPlan.name}" plan request submit ho gayi hai! Admin payment verification ke baad aapka plan activate ho jayega.`
+      );
     } catch (err) {
-      console.warn("Subscription activation fallback:", err);
+      console.warn("Subscription request submit error:", err);
       setProcessing(false);
-      setPaymentModalOpen(false);
-      alert(`🎉 Your "${selectedPlan.name}" plan has been activated!`);
+      alert("Request bhejne me dikkat aayi: " + (err?.message || "Please try again."));
     }
   };
 

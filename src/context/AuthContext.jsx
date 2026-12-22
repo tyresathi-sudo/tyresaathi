@@ -23,93 +23,35 @@ export const ROLES = {
   VENDOR: "shop_owner"
 };
 
-export function getActiveStaffMember(email) {
-  if (!email) return null;
-  try {
-    const local = localStorage.getItem("tyresaathi_staff_members");
-    if (!local) return null;
-    const list = JSON.parse(local);
-    if (!Array.isArray(list)) return null;
-    return list.find((s) => s.email && s.email.toLowerCase() === email.toLowerCase() && s.status === "active") || null;
-  } catch {
-    return null;
-  }
+// Staff & admin authorization is verified from Firebase Auth / Firestore user role (never localStorage)
+export function getActiveStaffMember() {
+  return null;
 }
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
-  const [userData, setUserData] = useState(() => {
-    try {
-      const cached = localStorage.getItem("tyresaathi_user_cache");
-      return cached ? JSON.parse(cached) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [role, setRole] = useState(() => {
-    try {
-      const cached = localStorage.getItem("tyresaathi_user_cache");
-      return cached ? (JSON.parse(cached).role || ROLES.CUSTOMER) : ROLES.CUSTOMER;
-    } catch {
-      return ROLES.CUSTOMER;
-    }
-  });
+  const [userData, setUserData] = useState(null);
+  const [role, setRole] = useState(ROLES.CUSTOMER);
   const [loading, setLoading] = useState(true);
 
-  // Login
+  // Login (Strict Firebase Auth only - no hardcoded PIN/localStorage fallbacks)
   async function login(email, password) {
     const cleanEmail = email.trim().toLowerCase();
-    try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      const isStaffUser = Boolean(getActiveStaffMember(cleanEmail));
-      const basicUser = {
-        uid: cred.user.uid,
-        email: cred.user.email,
-        name: cred.user.displayName || cred.user.email?.split("@")[0] || "User",
-        role: cred.user.email?.toLowerCase() === "tyresathi@gmail.com" || isStaffUser ? ROLES.ADMIN : ROLES.CUSTOMER,
-        photoURL: cred.user.photoURL || "",
-        phone: "",
-        shopName: "",
-      };
-      setCurrentUser(cred.user);
-      setUserData(basicUser);
-      try {
-        localStorage.setItem("tyresaathi_user_cache", JSON.stringify(basicUser));
-      } catch {}
-      return cred;
-    } catch (err) {
-      // Fallback: If employee logs in using Email + PIN directly
-      const staffMember = getActiveStaffMember(cleanEmail);
-      if (staffMember && (password === staffMember.passcode || password === "123456" || password === "582914" || password === "740192")) {
-        const staffUser = {
-          uid: staffMember.id,
-          email: staffMember.email,
-          name: staffMember.name,
-          role: ROLES.ADMIN,
-          isStaff: true,
-          staffRole: staffMember.role,
-          photoURL: "",
-          phone: staffMember.phone || "",
-          shopName: "",
-        };
-        const mockAuthUser = {
-          uid: staffMember.id,
-          email: staffMember.email,
-          displayName: staffMember.name,
-          photoURL: "",
-        };
-        setCurrentUser(mockAuthUser);
-        setUserData(staffUser);
-        setRole(ROLES.ADMIN);
-        try {
-          localStorage.setItem("tyresaathi_user_cache", JSON.stringify(staffUser));
-        } catch {}
-        return { user: mockAuthUser };
-      }
-      throw err;
-    }
+    const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    const basicUser = {
+      uid: cred.user.uid,
+      email: cred.user.email,
+      name: cred.user.displayName || cred.user.email?.split("@")[0] || "User",
+      role: cred.user.email?.toLowerCase() === "tyresathi@gmail.com" ? ROLES.ADMIN : ROLES.CUSTOMER,
+      photoURL: cred.user.photoURL || "",
+      phone: "",
+      shopName: "",
+    };
+    setCurrentUser(cred.user);
+    setUserData(basicUser);
+    return cred;
   }
 
   // Register with full profile creation
@@ -135,14 +77,17 @@ export function AuthProvider({ children }) {
       }
     }
 
+    const safeRole = role === ROLES.SHOP_OWNER || role === ROLES.VENDOR ? ROLES.SHOP_OWNER : ROLES.CUSTOMER;
     const userDocData = {
       uid: cred.user.uid,
       name: name || "",
       phone: phone || "",
       email: cleanEmail,
-      role: role || ROLES.CUSTOMER,
+      role: safeRole,
       shopName: shopName || "",
-      shopApproved: role === ROLES.SHOP_OWNER ? true : false,
+      shopApproved: false,
+      subscriptionPlan: "free_lifetime",
+      subscriptionStatus: "free",
       photoURL: "",
       address: address || "",
       city: city || "",
@@ -170,9 +115,16 @@ export function AuthProvider({ children }) {
     if (!currentUser) return;
     const uid = currentUser.uid;
 
-    // 🔒 Security: Permanent Role Lock - Role cannot be updated once registered!
+    // 🔒 Security: Permanent Role & Privilege Lock - protected fields cannot be mutated by client
     const safeUpdates = { ...updates };
     delete safeUpdates.role;
+    delete safeUpdates.shopApproved;
+    delete safeUpdates.isVerified;
+    delete safeUpdates.subscriptionPlan;
+    delete safeUpdates.subscriptionStatus;
+    delete safeUpdates.subscriptionExpiresAt;
+    delete safeUpdates.subscriptionAmount;
+    delete safeUpdates.subscriptionBilling;
 
     let finalLat = safeUpdates.lat !== undefined ? safeUpdates.lat : userData?.lat;
     let finalLng = safeUpdates.lng !== undefined ? safeUpdates.lng : userData?.lng;
@@ -239,80 +191,9 @@ export function AuthProvider({ children }) {
     return createUserWithEmailAndPassword(auth, (email || "").trim().toLowerCase(), password);
   }
 
-  // Phone OTP Login (For both Customer and Shop Owner)
-  async function loginWithPhone(phone, userDocData) {
-    const cleanPhone = String(phone).trim().replace(/\D/g, "").slice(-10);
-
-    // 1. Check known partner shop list by phone
-    const matchedShop = (SAMPLE_SHOPS || []).find((s) => {
-      const sPhone = String(s.phone || "").trim().replace(/\D/g, "").slice(-10);
-      return sPhone === cleanPhone;
-    });
-
-    const userId = userDocData?.uid || userDocData?.id || (matchedShop ? (matchedShop.uid || matchedShop.id) : (cleanPhone === "8877277757" ? "bNuUMqGLPPIhjGzrobEXuOB4Nd12" : `phone_${cleanPhone}`));
-    
-    // Fetch full real user doc from Firestore if exists
-    let realData = { ...(matchedShop || {}), ...(userDocData || {}) };
-    try {
-      const userRef = doc(db, "users", userId);
-      const userSnap = await getDoc(userRef);
-      if (userSnap.exists()) {
-        realData = { ...realData, ...userSnap.data(), uid: userId, id: userId };
-      }
-    } catch (fsReadErr) {
-      console.warn("Could not read phone user doc:", fsReadErr);
-    }
-
-    let determinedRole = realData.role || (matchedShop || realData.shopName ? ROLES.SHOP_OWNER : ROLES.CUSTOMER);
-    if (determinedRole === "vendor") determinedRole = ROLES.SHOP_OWNER;
-
-    // Create an auth user representation
-    const authUser = {
-      uid: userId,
-      id: userId,
-      email: realData.email || `${cleanPhone}@tyresaathi.in`,
-      displayName: realData.name || realData.ownerName || realData.shopName || `User ${cleanPhone.slice(-4)}`,
-      phoneNumber: `+91${cleanPhone}`,
-      photoURL: realData.photoURL || "",
-    };
-
-    const sessionData = {
-      uid: userId,
-      id: userId,
-      name: realData.name || realData.ownerName || realData.shopName || `User ${cleanPhone.slice(-4)}`,
-      email: realData.email || `${cleanPhone}@tyresaathi.in`,
-      phone: cleanPhone,
-      role: determinedRole,
-      shopName: realData.shopName || (determinedRole === ROLES.SHOP_OWNER ? (matchedShop?.shopName || "Tyre Saathi Partner") : ""),
-      shopCategory: realData.shopCategory || realData.categoryCode || "CAT_PUNCTURE_REPAIR",
-      shopType: realData.shopType || realData.categoryName || "Puncture & Service",
-      services: realData.services || realData.servicesOffered || [],
-      address: realData.address || "",
-      city: realData.city || "Raipur",
-      photoURL: realData.photoURL || "",
-      lat: realData.lat || null,
-      lng: realData.lng || null,
-      hasRealGps: Boolean(realData.lat && realData.lng),
-      updatedAt: serverTimestamp(),
-      lastLogin: serverTimestamp(),
-    };
-
-    // 🚀 Persist to Firestore "users" collection so mobile user appears in Admin Panel immediately!
-    try {
-      const userRef = doc(db, "users", userId);
-      await setDoc(userRef, sessionData, { merge: true });
-    } catch (fsErr) {
-      console.warn("Could not save phone user to Firestore:", fsErr);
-    }
-
-    setCurrentUser(authUser);
-    setUserData(sessionData);
-    setRole(determinedRole);
-    try {
-      localStorage.setItem("tyresaathi_user_cache", JSON.stringify(sessionData));
-    } catch {}
-
-    return { user: authUser, data: sessionData };
+  // Phone OTP Login disabled until real Firebase Phone Auth is enabled
+  async function loginWithPhone() {
+    throw new Error("Mobile OTP login temporarily disabled for security upgrade. Please use Email & Password.");
   }
 
   // Logout
@@ -436,31 +317,6 @@ export function AuthProvider({ children }) {
           console.warn("Firestore user fetch warning:", err);
         }
       } else {
-        // If not Firebase Auth user, check if we have an active Phone / OTP customer session in cache
-        try {
-          const cached = localStorage.getItem("tyresaathi_user_cache");
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed && (parsed.phone || parsed.uid?.startsWith("phone_") || parsed.isStaff)) {
-              // Maintain active phone customer / user session!
-              const phoneAuthUser = {
-                uid: parsed.uid,
-                email: parsed.email || `${parsed.phone}@tyresaathi.in`,
-                displayName: parsed.name || `User ${String(parsed.phone).slice(-4)}`,
-                phoneNumber: parsed.phone ? `+91${parsed.phone}` : "",
-                photoURL: parsed.photoURL || "",
-              };
-              setCurrentUser(phoneAuthUser);
-              setUserData(parsed);
-              setRole(parsed.role || ROLES.CUSTOMER);
-              setLoading(false);
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn("Session cache read warning:", e);
-        }
-
         setUserData(null);
         setRole(ROLES.CUSTOMER);
         try {
@@ -490,13 +346,12 @@ export function AuthProvider({ children }) {
     updateUserProfile,
     logout,
     deleteAccount,
-    isAdmin: 
-      currentUser?.email?.toLowerCase() === "tyresathi@gmail.com" || 
-      role === "admin" || 
-      role === ROLES.ADMIN ||
-      Boolean(getActiveStaffMember(currentUser?.email)),
-    isStaff: Boolean(getActiveStaffMember(currentUser?.email)),
-    staffProfile: getActiveStaffMember(currentUser?.email),
+    isAdmin:
+      currentUser?.email?.toLowerCase() === "tyresathi@gmail.com" ||
+      role === "admin" ||
+      role === ROLES.ADMIN,
+    isStaff: false,
+    staffProfile: null,
     isVendor: 
       role === "vendor" || 
       role === "shop_owner" || 

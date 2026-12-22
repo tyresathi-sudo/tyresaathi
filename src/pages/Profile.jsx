@@ -289,7 +289,6 @@ export default function Profile() {
         photoURL: formData.photoURL,
         lat: finalLat,
         lng: finalLng,
-        shopApproved: formData.role === ROLES.SHOP_OWNER ? true : false,
       });
 
       setSaveSuccess(true);
