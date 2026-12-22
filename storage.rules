@@ -1,0 +1,38 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isValidRasterImage(maxBytes) {
+      return request.resource != null
+        && request.resource.size <= maxBytes
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // Profile Avatars / Shop Logos
+    match /avatars/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && isValidRasterImage(3 * 1024 * 1024);
+    }
+
+    // Shop Product Photos
+    match /products/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && isValidRasterImage(3 * 1024 * 1024);
+    }
+
+    // Shop Offer / Ad Banners
+    match /shop_ads/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && isValidRasterImage(5 * 1024 * 1024);
+    }
+
+    // Deny everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

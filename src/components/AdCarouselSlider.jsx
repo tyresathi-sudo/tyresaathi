@@ -141,6 +141,7 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
     const selectedTheme = AD_THEMES.find((t) => t.id === newAd.themeId) || AD_THEMES[2];
 
     const adData = {
+      ownerId: user?.uid || null,
       shopName: newAd.shopName,
       tagline: newAd.tagline,
       offerBadge: newAd.offerBadge,

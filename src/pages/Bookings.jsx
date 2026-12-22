@@ -6,6 +6,8 @@ import {
   getDocs,
   updateDoc,
   doc,
+  query,
+  where,
   serverTimestamp
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -188,14 +190,41 @@ export default function Bookings() {
 
   const getBookingStorageKey = () => user?.uid ? `tyresaathi_bookings_${user.uid}` : "tyresaathi_guest_bookings";
 
-  // Fetch real bookings from Firestore if available
+  // Fetch real bookings from Firestore (scoped by user/shop role to match security rules)
   useEffect(() => {
     async function loadBookings() {
       const storageKey = getBookingStorageKey();
+      if (!user?.uid) {
+        const local = localStorage.getItem(storageKey);
+        setBookings(local ? JSON.parse(local) : []);
+        return;
+      }
       try {
-        const snap = await getDocs(collection(db, "bookings"));
-        if (!snap.empty) {
-          const fetched = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        let fetched = [];
+        if (isAdmin) {
+          const snap = await getDocs(collection(db, "bookings"));
+          fetched = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } else {
+          const queries = [
+            getDocs(query(collection(db, "bookings"), where("customerId", "==", user.uid))),
+            getDocs(query(collection(db, "bookings"), where("userId", "==", user.uid))),
+          ];
+          if (isVendor || isShopOwner) {
+            queries.push(getDocs(query(collection(db, "bookings"), where("shopId", "==", user.uid))));
+          }
+          const snaps = await Promise.allSettled(queries);
+          const seen = new Map();
+          snaps.forEach((res) => {
+            if (res.status === "fulfilled") {
+              res.value.docs.forEach((d) => {
+                seen.set(d.id, { id: d.id, ...d.data() });
+              });
+            }
+          });
+          fetched = Array.from(seen.values());
+        }
+
+        if (fetched.length > 0) {
           // Merge any unsynced local device bookings
           const localStr = localStorage.getItem(storageKey);
           const localList = localStr ? JSON.parse(localStr) : [];

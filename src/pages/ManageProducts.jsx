@@ -6,6 +6,8 @@ import {
   doc, 
   deleteDoc, 
   updateDoc, 
+  query,
+  where,
   serverTimestamp 
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -26,7 +28,7 @@ import {
 } from "lucide-react";
 
 export default function ManageProducts() {
-  const { user, currentUser } = useAuth();
+  const { user, currentUser, isAdmin } = useAuth();
   const activeUser = user || currentUser;
   const navigate = useNavigate();
 
@@ -54,11 +56,19 @@ export default function ManageProducts() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Fetch all products
+  // Fetch products (scoped to current shop unless Admin)
   const fetchProducts = async () => {
+    if (!activeUser?.uid) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const snap = await getDocs(collection(db, "products"));
+      const q = isAdmin
+        ? collection(db, "products")
+        : query(collection(db, "products"), where("shopId", "==", activeUser.uid));
+      const snap = await getDocs(q);
       if (!snap.empty) {
         const list = snap.docs.map((d) => ({
           id: d.id,
@@ -94,7 +104,7 @@ export default function ManageProducts() {
 
   useEffect(() => {
     fetchProducts();
-  }, []);
+  }, [activeUser?.uid, isAdmin]);
 
   // 1-Click Toggle Publish / Draft
   const handleTogglePublish = async (item) => {

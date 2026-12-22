@@ -29,7 +29,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Node Dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Build Web Assets (Vite)
         run: npm run build
@@ -40,20 +40,20 @@ jobs:
           CI: true
           CAPACITOR_TELEMETRY: false
 
-      - name: Verify Permanent Signing Keystore
+      - name: Decode Signing Keystore from GitHub Secrets
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         run: |
-          if [ ! -f "android/app/release.keystore" ]; then
-            echo "Generating fallback keystore..."
-            keytool -genkey -v -keystore android/app/release.keystore -alias tyresaathi -keyalg RSA -keysize 2048 -validity 10000 -storepass REDACTED_SECRET -keypass REDACTED_SECRET -dname "CN=TyreSaathi, OU=App, O=TyreSaathi, L=Delhi, S=Delhi, C=IN" -noprompt
-          else
-            echo "Permanent release.keystore found!"
-            ls -la android/app/release.keystore
-          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+          ls -la android/app/release.keystore
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Android APK (Release & Debug)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x ./gradlew

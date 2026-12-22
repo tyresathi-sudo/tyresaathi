@@ -18,19 +18,26 @@ android {
     }
     signingConfigs {
         release {
+            def props = new Properties()
+            def localPropsFile = rootProject.file("local.properties")
+            if (localPropsFile.exists()) {
+                localPropsFile.withInputStream { props.load(it) }
+            }
             def keystoreFile = file("release.keystore")
-            if (keystoreFile.exists()) {
+            def envStorePass = System.getenv("KEYSTORE_PASSWORD") ?: props.getProperty("KEYSTORE_PASSWORD")
+            def envKeyAlias = System.getenv("KEY_ALIAS") ?: props.getProperty("KEY_ALIAS")
+            def envKeyPass = System.getenv("KEY_PASSWORD") ?: props.getProperty("KEY_PASSWORD")
+            if (keystoreFile.exists() && envStorePass && envKeyAlias && envKeyPass) {
                 storeFile keystoreFile
-                storePassword "REDACTED_SECRET"
-                keyAlias "tyresaathi"
-                keyPassword "REDACTED_SECRET"
+                storePassword envStorePass
+                keyAlias envKeyAlias
+                keyPassword envKeyPass
             }
         }
     }
     buildTypes {
         release {
-            def keystoreFile = file("release.keystore")
-            if (keystoreFile.exists()) {
+            if (signingConfigs.release.storeFile != null) {
                 signingConfig signingConfigs.release
             }
             minifyEnabled false

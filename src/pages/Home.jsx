@@ -28,7 +28,7 @@ import {
 } from "../config/tyreCatalog";
 import { INITIAL_SHOP_ADS } from "../config/shopAdsData";
 import { db } from "../firebase";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query, where, limit } from "firebase/firestore";
 import AdCarouselSlider from "../components/AdCarouselSlider";
 import ProductDetailsModal from "../components/ProductDetailsModal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -82,8 +82,8 @@ export default function Home() {
     async function fetchAdsAndProducts() {
       try {
         const [adsRes, prodRes] = await Promise.allSettled([
-          getDocs(collection(db, "shop_ads")),
-          getDocs(collection(db, "products"))
+          getDocs(query(collection(db, "shop_ads"), limit(30))),
+          getDocs(query(collection(db, "products"), where("published", "==", true), limit(50)))
         ]);
 
         if (adsRes.status === "fulfilled" && !adsRes.value.empty) {

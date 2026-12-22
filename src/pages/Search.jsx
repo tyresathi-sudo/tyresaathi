@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query, where, limit } from "firebase/firestore";
 import { db } from "../firebase";
 import { 
   Search as SearchIcon, 
@@ -54,8 +54,8 @@ export default function Search() {
     async function loadData() {
       try {
         const [prodSnap, usersSnap] = await Promise.allSettled([
-          getDocs(collection(db, "products")),
-          getDocs(collection(db, "users")),
+          getDocs(query(collection(db, "products"), where("published", "==", true), limit(100))),
+          getDocs(query(collection(db, "users"), limit(150))),
         ]);
 
         if (prodSnap.status === "fulfilled" && !prodSnap.value.empty) {

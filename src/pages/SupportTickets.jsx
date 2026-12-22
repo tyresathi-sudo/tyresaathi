@@ -142,8 +142,16 @@ export default function SupportTickets() {
     async function loadTickets() {
       setLoading(true);
       const storageKey = getShopTicketStorageKey(user, profile);
+      if (!user?.uid) {
+        const local = localStorage.getItem(storageKey);
+        setTickets(local ? normalizeTicketList(JSON.parse(local)) : []);
+        setLoading(false);
+        return;
+      }
       try {
-        const q = collection(db, "support_tickets");
+        const q = isAdmin
+          ? collection(db, "support_tickets")
+          : query(collection(db, "support_tickets"), where("userId", "==", user.uid));
         const snap = await getDocs(q);
         if (!snap.empty) {
           let list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
