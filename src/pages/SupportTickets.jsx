@@ -27,6 +27,7 @@ import { db } from "../firebase";
 import { collection, addDoc, getDocs, query, where, orderBy, serverTimestamp } from "firebase/firestore";
 import { getSupportContactConfig } from "../config/supportConfig";
 import { sendInAppNotification } from "../utils/notificationService";
+import { checkClientCooldown, normalizeIndianPhone, sanitizeText } from "../utils/validators";
 
 // High quality canvas image compressor (resizes to max 1200px and converts to compact JPEG)
 export const compressImage = (file, maxWidth = 1200, quality = 0.82) => {
@@ -246,8 +247,16 @@ export default function SupportTickets() {
 
   const handleCreateTicket = async (e) => {
     e.preventDefault();
-    if (!formData.subject.trim() || !formData.description.trim()) {
+    const safeSubject = sanitizeText(formData.subject, 120);
+    const safeDesc = sanitizeText(formData.description, 1200);
+    if (!safeSubject || !safeDesc) {
       alert("कृपया विषय (Subject) और विवरण (Description) भरें।");
+      return;
+    }
+
+    const cd = checkClientCooldown("create_ticket", 15000);
+    if (!cd.allowed) {
+      alert(`Kripya ${cd.waitSeconds} second baad naya ticket submit karein.`);
       return;
     }
 
@@ -261,15 +270,15 @@ export default function SupportTickets() {
       userId: user?.uid || "user_self",
       category: formData.category,
       priority: formData.priority,
-      subject: formData.subject,
-      description: formData.description,
+      subject: safeSubject,
+      description: safeDesc,
       imageUrl: formData.imageUrl || "",
       attachmentUrl: formData.imageUrl || "",
       status: "open",
-      userName: profile?.name || profile?.shopName || user?.displayName || "TyreSaathi User",
+      userName: sanitizeText(profile?.name || profile?.shopName || user?.displayName || "TyreSaathi User", 80),
       userEmail: user?.email || "user@tyresaathi.com",
-      userPhone: formData.userPhone,
-      vehicleNumber: formData.vehicleNumber,
+      userPhone: normalizeIndianPhone(formData.userPhone),
+      vehicleNumber: sanitizeText(formData.vehicleNumber, 25),
       adminReply: "",
       createdAt: new Date().toISOString().split("T")[0],
     };

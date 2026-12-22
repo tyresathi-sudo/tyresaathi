@@ -300,6 +300,18 @@ export function resolveCoordsByCityName(cityName) {
   return DEFAULT_COORDS;
 }
 
+async function fetchJsonWithTimeout(url, timeoutMs = 4000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Multi-layer Live Location Detection:
  * 1. HTML5 Geolocation (Verified inside India)
@@ -340,11 +352,11 @@ export async function getLiveUserLocation() {
   // Check if GPS location is valid AND within India (filters out Android Studio Emulator default USA coordinates)
   if (gpsLocation && isWithinIndia(gpsLocation.lat, gpsLocation.lng)) {
     try {
-      const revRes = await fetch(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${gpsLocation.lat}&longitude=${gpsLocation.lng}&localityLanguage=en`
+      const revData = await fetchJsonWithTimeout(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${gpsLocation.lat}&longitude=${gpsLocation.lng}&localityLanguage=en`,
+        4000
       );
-      if (revRes.ok) {
-        const revData = await revRes.json();
+      if (revData) {
         gpsLocation.city = revData.city || revData.locality || revData.principalSubdivision || "";
         gpsLocation.region = revData.principalSubdivision || "";
         gpsLocation.country = revData.countryName || "India";
@@ -367,25 +379,22 @@ export async function getLiveUserLocation() {
 
   // Step B: Try ipwho.is (Reliable HTTPS API with real ISP location)
   try {
-    const ipRes = await fetch("https://ipwho.is/");
-    if (ipRes.ok) {
-      const ipData = await ipRes.json();
-      if (ipData && ipData.success && ipData.latitude && ipData.longitude) {
-        if (isWithinIndia(ipData.latitude, ipData.longitude)) {
-          const ipLocation = {
-            lat: Number(ipData.latitude),
-            lng: Number(ipData.longitude),
-            city: ipData.city || "",
-            region: ipData.region || "",
-            country: ipData.country || "India",
-            source: "ip_ipwhois",
-            timestamp: Date.now()
-          };
-          try {
-            localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(ipLocation));
-          } catch (e) {}
-          return ipLocation;
-        }
+    const ipData = await fetchJsonWithTimeout("https://ipwho.is/", 4000);
+    if (ipData && ipData.success && ipData.latitude && ipData.longitude) {
+      if (isWithinIndia(ipData.latitude, ipData.longitude)) {
+        const ipLocation = {
+          lat: Number(ipData.latitude),
+          lng: Number(ipData.longitude),
+          city: ipData.city || "",
+          region: ipData.region || "",
+          country: ipData.country || "India",
+          source: "ip_ipwhois",
+          timestamp: Date.now()
+        };
+        try {
+          localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(ipLocation));
+        } catch (e) {}
+        return ipLocation;
       }
     }
   } catch (e) {
@@ -394,25 +403,22 @@ export async function getLiveUserLocation() {
 
   // Step C: Try ipapi.co
   try {
-    const res = await fetch("https://ipapi.co/json/");
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.latitude && data.longitude) {
-        if (isWithinIndia(data.latitude, data.longitude)) {
-          const loc = {
-            lat: Number(data.latitude),
-            lng: Number(data.longitude),
-            city: data.city || "",
-            region: data.region || "",
-            country: data.country_name || "India",
-            source: "ip_ipapi",
-            timestamp: Date.now()
-          };
-          try {
-            localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(loc));
-          } catch (e) {}
-          return loc;
-        }
+    const data = await fetchJsonWithTimeout("https://ipapi.co/json/", 4000);
+    if (data && data.latitude && data.longitude) {
+      if (isWithinIndia(data.latitude, data.longitude)) {
+        const loc = {
+          lat: Number(data.latitude),
+          lng: Number(data.longitude),
+          city: data.city || "",
+          region: data.region || "",
+          country: data.country_name || "India",
+          source: "ip_ipapi",
+          timestamp: Date.now()
+        };
+        try {
+          localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(loc));
+        } catch (e) {}
+        return loc;
       }
     }
   } catch (e) {
@@ -421,25 +427,22 @@ export async function getLiveUserLocation() {
 
   // Step D: Try freeipapi.com
   try {
-    const res = await fetch("https://freeipapi.com/api/json");
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.latitude && data.longitude) {
-        if (isWithinIndia(data.latitude, data.longitude)) {
-          const loc = {
-            lat: Number(data.latitude),
-            lng: Number(data.longitude),
-            city: data.cityName || "",
-            region: data.regionName || "",
-            country: data.countryName || "India",
-            source: "ip_freeipapi",
-            timestamp: Date.now()
-          };
-          try {
-            localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(loc));
-          } catch (e) {}
-          return loc;
-        }
+    const data = await fetchJsonWithTimeout("https://freeipapi.com/api/json", 4000);
+    if (data && data.latitude && data.longitude) {
+      if (isWithinIndia(data.latitude, data.longitude)) {
+        const loc = {
+          lat: Number(data.latitude),
+          lng: Number(data.longitude),
+          city: data.cityName || "",
+          region: data.regionName || "",
+          country: data.countryName || "India",
+          source: "ip_freeipapi",
+          timestamp: Date.now()
+        };
+        try {
+          localStorage.setItem("tyresaathi_last_known_location", JSON.stringify(loc));
+        } catch (e) {}
+        return loc;
       }
     }
   } catch (e) {

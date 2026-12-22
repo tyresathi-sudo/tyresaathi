@@ -36,6 +36,7 @@ import { logBookingToSheet } from "../utils/googleSheets";
 import { triggerHaptic, showNativeToast, scheduleServiceReminder } from "../utils/nativeBridge.js";
 import { trackStoreEvent } from "../utils/analyticsTracker";
 import { sendInAppNotification } from "../utils/notificationService";
+import { checkClientCooldown, isValidIndianPhone, normalizeIndianPhone, sanitizeText } from "../utils/validators";
 
 export default function Bookings() {
   const [searchParams] = useSearchParams();
@@ -315,21 +316,36 @@ export default function Bookings() {
   // Submit New Booking
   const handleCreateBooking = async (e) => {
     e.preventDefault();
-    if (!newBooking.customerName || !newBooking.customerPhone || !newBooking.vehicleNumber) {
+    const safeName = sanitizeText(newBooking.customerName, 80);
+    const cleanCustPhone = normalizeIndianPhone(newBooking.customerPhone || profile?.phone);
+    const safeVehicleNumber = sanitizeText(newBooking.vehicleNumber, 25);
+
+    if (!safeName || !cleanCustPhone || !safeVehicleNumber) {
       alert("Kripya Naam, Phone aur Gaadi number zaroor bharein!");
+      return;
+    }
+    if (!isValidIndianPhone(cleanCustPhone)) {
+      alert("Kripya 10 digit ka valid Indian mobile number darj karein!");
+      return;
+    }
+    const cd = checkClientCooldown("create_booking", 10000);
+    if (!cd.allowed) {
+      alert(`Kripya ${cd.waitSeconds} second baad dubara koshish karein.`);
       return;
     }
 
     setLoading(true);
-    const cleanCustPhone = (newBooking.customerPhone || profile?.phone || "").trim().replace(/\D/g, "").slice(-10);
     const resolvedCustId = user?.uid || `phone_${cleanCustPhone}`;
 
     const bookingData = {
       ...newBooking,
+      customerName: safeName,
+      vehicleNumber: safeVehicleNumber,
+      notes: sanitizeText(newBooking.notes, 400),
       customerId: resolvedCustId,
       userId: resolvedCustId,
       customerEmail: user?.email || (profile?.email || `${cleanCustPhone}@tyresaathi.in`),
-      customerPhone: cleanCustPhone || newBooking.customerPhone,
+      customerPhone: cleanCustPhone,
       status: "pending",
       createdAt: new Date().toISOString(),
     };

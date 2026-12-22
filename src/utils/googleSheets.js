@@ -92,13 +92,17 @@ function responseJSON(data) {
 }
 `;
 
+function isValidAppsScriptUrl(url) {
+  return typeof url === "string" && url.trim().startsWith("https://script.google.com/macros/s/");
+}
+
 /**
  * Get active Google Sheet Web App URL
  */
 export function getGoogleSheetUrl() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved.trim()) return saved.trim();
+    if (saved && isValidAppsScriptUrl(saved)) return saved.trim();
   } catch (e) {
     console.warn("Storage read error:", e);
   }
@@ -106,14 +110,16 @@ export function getGoogleSheetUrl() {
 }
 
 /**
- * Save Google Sheet Web App URL
+ * Save Google Sheet Web App URL (Strictly Google Apps Script HTTPS endpoint only)
  */
 export function setGoogleSheetUrl(url) {
   try {
     if (!url || !url.trim()) {
       localStorage.removeItem(STORAGE_KEY);
-    } else {
+    } else if (isValidAppsScriptUrl(url)) {
       localStorage.setItem(STORAGE_KEY, url.trim());
+    } else {
+      throw new Error("Only https://script.google.com/macros/s/... URLs are allowed.");
     }
   } catch (e) {
     console.warn("Storage write error:", e);

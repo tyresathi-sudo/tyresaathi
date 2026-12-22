@@ -22,6 +22,7 @@ import { db, storage } from "../firebase";
 import { collection, addDoc, serverTimestamp, getDocs } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useAuth } from "../context/AuthContext";
+import { checkClientCooldown, isValidIndianPhone, normalizeIndianPhone, sanitizeText } from "../utils/validators";
 
 export default function AdCarouselSlider({ initialAds, onAdAdded }) {
   const { user, profile, isAdmin } = useAuth();
@@ -132,8 +133,24 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
   // Create new Ad and update state / storage
   const handleCreateAd = async (e) => {
     e.preventDefault();
-    if (!newAd.shopName || !newAd.tagline || !newAd.description) {
+    const safeShopName = sanitizeText(newAd.shopName, 80);
+    const safeTagline = sanitizeText(newAd.tagline, 100);
+    const safeDesc = sanitizeText(newAd.description, 320);
+    const cleanPhone = normalizeIndianPhone(newAd.phone);
+    const cleanWhatsapp = normalizeIndianPhone(newAd.whatsapp || newAd.phone);
+
+    if (!safeShopName || !safeTagline || !safeDesc) {
       alert("Kripya Shop Name, Tagline aur Offer details zaroor bharein!");
+      return;
+    }
+    if (cleanPhone && !isValidIndianPhone(cleanPhone)) {
+      alert("Kripya valid 10-digit mobile number darj karein!");
+      return;
+    }
+
+    const cd = checkClientCooldown("create_ad", 15000);
+    if (!cd.allowed) {
+      alert(`Kripya ${cd.waitSeconds} second baad dubara submit karein.`);
       return;
     }
 
@@ -142,14 +159,14 @@ export default function AdCarouselSlider({ initialAds, onAdAdded }) {
 
     const adData = {
       ownerId: user?.uid || null,
-      shopName: newAd.shopName,
-      tagline: newAd.tagline,
-      offerBadge: newAd.offerBadge,
-      description: newAd.description,
-      phone: newAd.phone,
-      whatsapp: newAd.whatsapp,
-      city: newAd.city,
-      address: newAd.address,
+      shopName: safeShopName,
+      tagline: safeTagline,
+      offerBadge: sanitizeText(newAd.offerBadge, 40),
+      description: safeDesc,
+      phone: cleanPhone,
+      whatsapp: cleanWhatsapp,
+      city: sanitizeText(newAd.city, 60),
+      address: sanitizeText(newAd.address, 200),
       imageUrl: newAd.imageUrl || "",
       gradient: selectedTheme.gradient,
       badgeColor: selectedTheme.badgeColor,
